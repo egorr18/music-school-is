@@ -176,3 +176,19 @@ body { background: var(--bs-body-bg); }
 [data-bs-theme="dark"] .diff-before { color: #fda4af; } [data-bs-theme="dark"] .diff-after { color: #6ee7b7; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; }
 .list-group-item-action { cursor: pointer; }
+
+/* ---------- Форми та картки сутностей ---------- */
+.card-x > .card-x-foot { padding: .9rem 1.25rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; }
+.avatar-lg { width: 56px; height: 56px; font-size: 1.4rem; }
+.form-control, .form-select, .btn { min-height: 44px; }
+.btn-sm, .btn-icon.btn-sm { min-height: 36px; }
+.form-check-input { width: 1.25em; height: 1.25em; }
+.grade-input { width: 5.5rem; }
+.dl-grid { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; margin: 0; }
+.dl-grid dt { color: var(--bs-secondary-color); font-weight: 500; }
+.dl-grid dd { margin: 0; }
+.btn-icon.btn-sm { width: 36px; height: 36px; font-size: 1rem; border-radius: 10px; }
+.table-x td.num, .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.week-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
+.day-col { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .8rem; }
+.day-col.is-today { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }

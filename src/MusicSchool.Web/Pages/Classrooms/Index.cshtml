@@ -1,0 +1,59 @@
+@page
+@model MusicSchool.Web.Pages.Classrooms.IndexModel
+@{ ViewData["Title"] = "Аудиторії"; }
+<div class="page-head">
+    <div><h1>Аудиторії</h1><p class="subtitle">Завантаженість: частка робочого тижня (Пн–Сб, 08:00–20:00), зайнята заняттями</p></div>
+    <a asp-page="Edit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Нова аудиторія</a>
+</div>
+<form class="filters row g-2 align-items-end" method="get" role="search" hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" data-autosubmit>
+    <div class="col-12 col-md-4">
+        <label class="form-label" for="f-q">Номер</label>
+        <input id="f-q" class="form-control" type="search" name="q" value="@Model.Q" placeholder="Напр., 1" hx-get="@Request.Path" hx-trigger="input changed delay:350ms, search" hx-include="closest form" />
+    </div>
+    <div class="col-6 col-md-4">
+        <label class="form-label" for="f-p">Фортепіано</label>
+        <select id="f-p" class="form-select" name="piano">
+            <option value="">Байдуже</option>
+            <option value="true" selected="@(Model.Piano == true)">є</option>
+            <option value="false" selected="@(Model.Piano == false)">немає</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-4">
+        <label class="form-label" for="f-m">Місткість від</label>
+        <input id="f-m" class="form-control" type="number" name="minCapacity" min="1" max="100" value="@Model.MinCapacity" />
+    </div>
+</form>
+<div id="list" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true">
+    @if (Model.List.Total == 0)
+    {
+        <div class="card-x empty-state"><i class="bi bi-door-open"></i>Аудиторій не знайдено.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table-x table-cards">
+                <thead hx-boost="true"><tr><th sort-key="number">Номер</th><th sort-key="capacity">Місткість</th><th>Фортепіано</th><th>Занять/тиж</th><th sort-key="load">Завантаженість</th><th class="actions"><span class="visually-hidden">Дії</span></th></tr></thead>
+                <tbody>
+                    @foreach (var c in Model.List.Items)
+                    {
+                        var pct = (int)Math.Round(100.0 * c.Minutes / (720 * 6));
+                        <tr>
+                            <td class="cell-title" data-label="Номер">Ауд. @c.Number</td>
+                            <td data-label="Місткість">@c.Capacity</td>
+                            <td data-label="Фортепіано">@(c.HasPiano ? "є" : "—")</td>
+                            <td data-label="Занять/тиж"><a asp-page="/Lessons/Index" asp-route-classroomId="@c.Id">@c.Lessons</a></td>
+                            <td data-label="Завантаженість">
+                                <div class="d-flex align-items-center gap-2"><div class="bar flex-grow-1" role="img" aria-label="@pct%"><span data-width="@pct"></span></div><span class="num small">@pct%</span></div>
+                            </td>
+                            <td class="actions">
+                                <a asp-page="Edit" asp-route-id="@c.Id" class="btn btn-icon btn-sm btn-outline-secondary" aria-label="Редагувати аудиторію @c.Number" title="Редагувати"><i class="bi bi-pencil"></i></a>
+                                <button type="button" class="btn btn-icon btn-sm btn-outline-danger" aria-label="Видалити аудиторію @c.Number" title="Видалити" data-delete-url="@Url.Page("Index", "DeleteInfo", new { id = c.Id })"><i class="bi bi-trash3"></i></button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div hx-boost="true"><partial name="_Pager" model="(Model.List.Page, Model.List.Pages, Model.List.Total, Model.List.PageSize)" /></div>
+    }
+</div>

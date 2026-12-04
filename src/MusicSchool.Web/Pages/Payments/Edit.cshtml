@@ -1,0 +1,48 @@
+@page
+@model MusicSchool.Web.Pages.Payments.EditModel
+@{ ViewData["Title"] = Model.Input.Id == 0 ? "Внесення оплати" : "Редагування оплати"; }
+<nav class="mb-2" aria-label="Навігація"><a asp-page="Index" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>До оплат</a></nav>
+<div class="page-head"><div><h1>@ViewData["Title"]</h1><p class="subtitle">Оплата приймається лише за записом «навчається» або «призупинено»; одна оплата за місяць</p></div></div>
+<form method="post" class="card-x form-card" novalidate>
+    <div class="card-x-body">
+        <partial name="_FormErrors" />
+        <div class="row g-3">
+            <div class="col-12">
+                <label asp-for="Input.EnrollmentId" class="form-label"></label>
+                <select asp-for="Input.EnrollmentId" class="form-select" data-fee-target="#Input_Amount">
+                    <option value="0">— оберіть учня та програму —</option>
+                    @foreach (var e in Model.Enrollments)
+                    {
+                        <option value="@e.Id" data-fee="@e.Fee.ToString(System.Globalization.CultureInfo.InvariantCulture)" selected="@(e.Id == Model.Input.EnrollmentId)">@e.Text (@e.Fee.ToString("N0") ₴/міс)</option>
+                    }
+                </select>
+                <span asp-validation-for="Input.EnrollmentId" class="field-validation-error"></span>
+            </div>
+            <div class="col-6 col-md-4">
+                <label class="form-label" for="Month">За місяць</label>
+                <input class="form-control" type="month" id="Month" name="Month" value="@Model.Month" required />
+            </div>
+            <div class="col-6 col-md-4">
+                <label asp-for="Input.Amount" class="form-label"></label>
+                <input asp-for="Input.Amount" class="form-control" min="1" step="any" />
+                <span asp-validation-for="Input.Amount" class="field-validation-error"></span>
+            </div>
+            <div class="col-6 col-md-4">
+                <label asp-for="Input.PaymentDate" class="form-label"></label>
+                <input asp-for="Input.PaymentDate" class="form-control" />
+                <span asp-validation-for="Input.PaymentDate" class="field-validation-error"></span>
+            </div>
+            <div class="col-6 col-md-4">
+                <label asp-for="Input.Method" class="form-label"></label>
+                <select asp-for="Input.Method" class="form-select">
+                    @foreach (var m in Domain.PaymentMethods) { <option value="@m">@m</option> }
+                </select>
+            </div>
+        </div>
+    </div>
+    <div class="card-x-foot">
+        <a asp-page="Index" class="btn btn-outline-secondary">Скасувати</a>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Зберегти</button>
+    </div>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

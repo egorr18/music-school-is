@@ -1,0 +1,63 @@
+@page
+@model MusicSchool.Web.Pages.Events.IndexModel
+@{ ViewData["Title"] = "Концерти й іспити"; var admin = User.IsAdmin(); }
+<div class="page-head">
+    <div><h1>Концерти, іспити, конкурси</h1><p class="subtitle">Оцінки 1–12 виставляються лише за іспити та конкурси</p></div>
+    @if (admin) { <a asp-page="Edit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Нова подія</a> }
+</div>
+<form class="filters row g-2 align-items-end" method="get" role="search" hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" data-autosubmit>
+    <div class="col-12 col-md-4">
+        <label class="form-label" for="f-q">Назва</label>
+        <input id="f-q" class="form-control" type="search" name="q" value="@Model.Q" placeholder="Пошук за назвою" hx-get="@Request.Path" hx-trigger="input changed delay:350ms, search" hx-include="closest form" />
+    </div>
+    <div class="col-12 col-md-2">
+        <label class="form-label" for="f-t">Тип</label>
+        <select id="f-t" class="form-select" name="type">
+            <option value="">Усі</option>
+            @foreach (var t in Domain.EventType.All) { <option value="@t" selected="@(Model.Type == t)">@t</option> }
+        </select>
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label" for="f-f">Дата від</label>
+        <input id="f-f" class="form-control" type="date" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label" for="f-to">до</label>
+        <input id="f-to" class="form-control" type="date" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" />
+    </div>
+</form>
+<div id="list" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true">
+    @if (Model.List.Total == 0)
+    {
+        <div class="card-x empty-state"><i class="bi bi-trophy"></i>Подій не знайдено.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table-x table-cards">
+                <thead hx-boost="true"><tr><th sort-key="date">Дата</th><th sort-key="title">Назва</th><th sort-key="type">Тип</th><th>Місце</th><th sort-key="participants">Учасників</th><th>Середній бал</th><th class="actions"><span class="visually-hidden">Дії</span></th></tr></thead>
+                <tbody>
+                    @foreach (var e in Model.List.Items)
+                    {
+                        <tr data-href="@Url.Page("Details", new { id = e.Id })">
+                            <td data-label="Дата" class="num">@e.Date.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td class="cell-title" data-label="Назва"><a asp-page="Details" asp-route-id="@e.Id" class="link-body-emphasis text-decoration-none">@e.Title</a></td>
+                            <td data-label="Тип"><span class="badge badge-soft @(Domain.EventType.Graded.Contains(e.Type) ? "badge-paused" : "badge-active")">@e.Type</span></td>
+                            <td data-label="Місце">@(e.Room is null ? "—" : "ауд. " + e.Room)</td>
+                            <td data-label="Учасників">@e.Participants</td>
+                            <td data-label="Середній бал">@(e.AvgGrade is double g ? g.ToString("0.0") : "—")</td>
+                            <td class="actions">
+                                @if (admin)
+                                {
+                                    <a asp-page="Edit" asp-route-id="@e.Id" class="btn btn-icon btn-sm btn-outline-secondary" aria-label="Редагувати @e.Title" title="Редагувати"><i class="bi bi-pencil"></i></a>
+                                    <button type="button" class="btn btn-icon btn-sm btn-outline-danger" aria-label="Видалити @e.Title" title="Видалити" data-delete-url="@Url.Page("Index", "DeleteInfo", new { id = e.Id })"><i class="bi bi-trash3"></i></button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div hx-boost="true"><partial name="_Pager" model="(Model.List.Page, Model.List.Pages, Model.List.Total, Model.List.PageSize)" /></div>
+    }
+</div>

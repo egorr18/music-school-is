@@ -1,0 +1,124 @@
+@page
+@model MusicSchool.Web.Pages.Lessons.IndexModel
+@{
+    ViewData["Title"] = "Розклад";
+    var admin = User.IsAdmin();
+    var isTable = Model.View == "table";
+    var days = Model.Week.Select(r => (int)r.Day).Append(1).Append(2).Append(3).Append(4).Append(5).Append(6).Distinct().OrderBy(d => d).ToList();
+    var today = (int)DateTime.Today.DayOfWeek; if (today == 0) today = 7;
+}
+<div class="page-head">
+    <div><h1>Розклад занять</h1><p class="subtitle">@(admin ? "Тижневий розклад школи" : "Ваш тижневий розклад")</p></div>
+    <div class="d-flex gap-2 flex-wrap">
+        <div class="btn-group" role="group" aria-label="Вигляд">
+            <a class="btn btn-outline-secondary @(isTable ? "" : "active")" href="@QueryUrl.With(ViewContext.HttpContext.Request, ("view", null), ("p", null))" aria-current="@(isTable ? null : "true")"><i class="bi bi-grid-3x3-gap me-1"></i>Тиждень</a>
+            <a class="btn btn-outline-secondary @(isTable ? "active" : "")" href="@QueryUrl.With(ViewContext.HttpContext.Request, ("view", "table"))" aria-current="@(isTable ? "true" : null)"><i class="bi bi-list-ul me-1"></i>Таблиця</a>
+        </div>
+        @if (admin) { <a asp-page="Edit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Нове заняття</a> }
+    </div>
+</div>
+<form class="filters row g-2 align-items-end" method="get" role="search" hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" data-autosubmit>
+    @if (isTable) { <input type="hidden" name="view" value="table" /> }
+    <div class="col-12 col-md-3">
+        <label class="form-label" for="f-q">Учень</label>
+        <input id="f-q" class="form-control" type="search" name="q" value="@Model.Q" placeholder="ПІБ учня" hx-get="@Request.Path" hx-trigger="input changed delay:350ms, search" hx-include="closest form" />
+    </div>
+    @if (admin)
+    {
+        <div class="col-12 col-md-3">
+            <label class="form-label" for="f-t">Викладач</label>
+            <select id="f-t" class="form-select" name="teacherId" asp-items="Model.Teachers"><option value="">Усі</option></select>
+        </div>
+    }
+    <div class="col-6 col-md-3">
+        <label class="form-label" for="f-r">Аудиторія</label>
+        <select id="f-r" class="form-select" name="classroomId" asp-items="Model.Rooms"><option value="">Усі</option></select>
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label" for="f-d">День</label>
+        <select id="f-d" class="form-select" name="day">
+            <option value="">Усі</option>
+            @for (byte d = 1; d <= 7; d++) { <option value="@d" selected="@(Model.Day == d)">@Domain.DayNames[d]</option> }
+        </select>
+    </div>
+</form>
+
+<div id="list" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true">
+    @if (!isTable)
+    {
+        @if (Model.Week.Count == 0)
+        {
+            <div class="card-x empty-state"><i class="bi bi-calendar-x"></i>Занять за цими критеріями немає.</div>
+        }
+        else
+        {
+            <p class="text-body-secondary small mb-2">Занять: @Model.Week.Count · навантаження @((Model.Week.Sum(r => r.Duration) / 60.0).ToString("0.#")) год/тиж</p>
+            <div class="week-grid">
+                @foreach (var d in days.Where(d => Model.Day == null || d == Model.Day))
+                {
+                    var items = Model.Week.Where(r => r.Day == d).ToList();
+                    <section class="day-col @(d == today ? "is-today" : "")" aria-label="@Domain.DayNames[d]">
+                        <h3>@Domain.DayNames[d] @if (d == today) { <span class="badge text-bg-primary ms-1">сьогодні</span> }</h3>
+                        @if (items.Count == 0) { <p class="small text-body-secondary">Занять немає</p> }
+                        @foreach (var l in items)
+                        {
+                            <article class="lesson-card">
+                                <div class="d-flex justify-content-between gap-2">
+                                    <span class="time">@l.Start.ToString("HH:mm")–@l.End.ToString("HH:mm")</span>
+                                    <span class="muted">ауд. @l.Room</span>
+                                </div>
+                                <a asp-page="/Students/Details" asp-route-id="@l.StudentId" class="fw-semibold text-decoration-none d-block">@l.Student</a>
+                                <div class="muted">@l.Course</div>
+                                @if (admin)
+                                {
+                                    <div class="muted d-flex justify-content-between align-items-center">
+                                        <span>@ScheduleService.ShortName(l.Teacher)</span>
+                                        <span>
+                                            <a asp-page="Edit" asp-route-id="@l.Id" class="link-secondary me-2" aria-label="Редагувати заняття" title="Редагувати"><i class="bi bi-pencil"></i></a>
+                                            <a href="#" class="link-danger" aria-label="Видалити заняття" title="Видалити" data-delete-url="@Url.Page("Index", "DeleteInfo", new { id = l.Id })"><i class="bi bi-trash3"></i></a>
+                                        </span>
+                                    </div>
+                                }
+                            </article>
+                        }
+                    </section>
+                }
+            </div>
+        }
+    }
+    else if (Model.Table is { } t)
+    {
+        @if (t.Total == 0)
+        {
+            <div class="card-x empty-state"><i class="bi bi-calendar-x"></i>Занять за цими критеріями немає.</div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table-x table-cards">
+                    <thead hx-boost="true"><tr><th sort-key="day">День і час</th><th sort-key="room">Аудиторія</th><th sort-key="student">Учень</th><th>Програма</th><th sort-key="teacher">Викладач</th><th class="actions"><span class="visually-hidden">Дії</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var l in t.Items)
+                        {
+                            <tr>
+                                <td class="cell-title" data-label="Час">@Domain.DayShort[l.Day], @l.Start.ToString("HH:mm")–@l.End.ToString("HH:mm")</td>
+                                <td data-label="Аудиторія">@l.Room</td>
+                                <td data-label="Учень"><a asp-page="/Students/Details" asp-route-id="@l.StudentId">@l.Student</a></td>
+                                <td data-label="Програма">@l.Course</td>
+                                <td data-label="Викладач">@(l.Teacher ?? "—")</td>
+                                <td class="actions">
+                                    @if (admin)
+                                    {
+                                        <a asp-page="Edit" asp-route-id="@l.Id" class="btn btn-icon btn-sm btn-outline-secondary" aria-label="Редагувати заняття" title="Редагувати"><i class="bi bi-pencil"></i></a>
+                                        <button type="button" class="btn btn-icon btn-sm btn-outline-danger" aria-label="Видалити заняття" title="Видалити" data-delete-url="@Url.Page("Index", "DeleteInfo", new { id = l.Id })"><i class="bi bi-trash3"></i></button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div hx-boost="true"><partial name="_Pager" model="(t.Page, t.Pages, t.Total, t.PageSize)" /></div>
+        }
+    }
+</div>

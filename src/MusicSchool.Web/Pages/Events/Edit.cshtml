@@ -1,0 +1,37 @@
+@page
+@model MusicSchool.Web.Pages.Events.EditModel
+@{ ViewData["Title"] = Model.Input.Id == 0 ? "Нова подія" : "Редагування події"; }
+<nav class="mb-2" aria-label="Навігація"><a asp-page="Index" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>До подій</a></nav>
+<div class="page-head"><div><h1>@ViewData["Title"]</h1></div></div>
+<form method="post" class="card-x form-card" novalidate>
+    <div class="card-x-body">
+        <partial name="_FormErrors" />
+        <div class="row g-3">
+            <div class="col-12">
+                <label asp-for="Input.Title" class="form-label"></label>
+                <input asp-for="Input.Title" class="form-control" placeholder="Напр., Зимовий звітний концерт" />
+                <span asp-validation-for="Input.Title" class="field-validation-error"></span>
+            </div>
+            <div class="col-12 col-md-4">
+                <label asp-for="Input.Type" class="form-label"></label>
+                <select asp-for="Input.Type" class="form-select">
+                    @foreach (var t in Domain.EventType.All) { <option value="@t">@t</option> }
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <label asp-for="Input.EventDate" class="form-label"></label>
+                <input asp-for="Input.EventDate" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" />
+                <span asp-validation-for="Input.EventDate" class="field-validation-error"></span>
+            </div>
+            <div class="col-12 col-md-4">
+                <label asp-for="Input.ClassroomId" class="form-label"></label>
+                <select asp-for="Input.ClassroomId" asp-items="Model.Rooms" class="form-select"><option value="">— поза школою —</option></select>
+            </div>
+        </div>
+    </div>
+    <div class="card-x-foot">
+        <a asp-page="Index" class="btn btn-outline-secondary">Скасувати</a>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Зберегти</button>
+    </div>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

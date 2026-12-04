@@ -1,0 +1,37 @@
+@page
+@model MusicSchool.Web.Pages.Instruments.EditModel
+@{ ViewData["Title"] = Model.Input.Id == 0 ? "Новий інструмент" : "Редагування інструмента"; }
+<nav class="mb-2" aria-label="Навігація"><a asp-page="Index" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>До списку</a></nav>
+<div class="page-head"><div><h1>@ViewData["Title"]</h1></div></div>
+<form method="post" class="card-x form-card" novalidate>
+    <div class="card-x-body">
+        <partial name="_FormErrors" />
+        <div class="row g-3">
+            <div class="col-12 col-md-7">
+                <label asp-for="Input.Name" class="form-label"></label>
+                <input asp-for="Input.Name" class="form-control" placeholder="Напр., Скрипка" />
+                <span asp-validation-for="Input.Name" class="field-validation-error"></span>
+            </div>
+            <div class="col-12 col-md-5">
+                <label asp-for="Input.Category" class="form-label"></label>
+                <select asp-for="Input.Category" class="form-select">
+                    <option value="">— оберіть —</option>
+                    @foreach (var c in Domain.InstrumentCategories) { <option value="@c">@c</option> }
+                </select>
+                <span asp-validation-for="Input.Category" class="field-validation-error"></span>
+            </div>
+            <div class="col-12">
+                <div class="form-check">
+                    <input asp-for="Input.RequiresPiano" class="form-check-input" />
+                    <label asp-for="Input.RequiresPiano" class="form-check-label"></label>
+                </div>
+                <div class="form-text">Якщо увімкнено, заняття з цього інструмента можна ставити лише в аудиторію з фортепіано.</div>
+            </div>
+        </div>
+    </div>
+    <div class="card-x-foot">
+        <a asp-page="Index" class="btn btn-outline-secondary">Скасувати</a>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Зберегти</button>
+    </div>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

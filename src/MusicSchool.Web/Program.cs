@@ -112,6 +112,10 @@ builder.Services.AddResponseCompression(o =>
     o.Providers.Add<GzipCompressionProvider>();
 });
 
+// Кирилиця у HTML виводиться як є, а не як &#x...; (менший розмір сторінок). XSS-екранування <, >, &, " залишається.
+builder.Services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(o =>
+    o.TextEncoderSettings = new System.Text.Encodings.Web.TextEncoderSettings(System.Text.Unicode.UnicodeRanges.All));
+
 // ---------- Сервіси бізнес-логіки ----------
 builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<PaymentService>();

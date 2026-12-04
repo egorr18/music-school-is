@@ -1,0 +1,51 @@
+@page
+@model MusicSchool.Web.Pages.Lessons.EditModel
+@{ ViewData["Title"] = Model.Input.Id == 0 ? "Нове заняття" : "Редагування заняття"; }
+<nav class="mb-2" aria-label="Навігація"><a asp-page="Index" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>До розкладу</a></nav>
+<div class="page-head"><div><h1>@ViewData["Title"]</h1><p class="subtitle">Навчальний день 08:00–20:00. Конфлікти перевіряються одразу під час вибору.</p></div></div>
+<form method="post" class="card-x form-card" novalidate>
+    <div class="card-x-body">
+        <partial name="_FormErrors" />
+        <input type="hidden" asp-for="RowVersion" />
+        <div class="row g-3">
+            <div class="col-12">
+                <label asp-for="Input.EnrollmentId" class="form-label"></label>
+                <select asp-for="Input.EnrollmentId" asp-items="Model.Enrollments" class="form-select"><option value="0">— оберіть учня та програму —</option></select>
+                <span asp-validation-for="Input.EnrollmentId" class="field-validation-error"></span>
+            </div>
+            <div class="col-12 col-md-6">
+                <label asp-for="Input.ClassroomId" class="form-label"></label>
+                <select asp-for="Input.ClassroomId" asp-items="Model.Rooms" class="form-select"><option value="0">— оберіть аудиторію —</option></select>
+                <span asp-validation-for="Input.ClassroomId" class="field-validation-error"></span>
+            </div>
+            <div class="col-12 col-md-6">
+                <label asp-for="Input.Day" class="form-label"></label>
+                <select asp-for="Input.Day" class="form-select">
+                    @for (byte d = 1; d <= 7; d++) { <option value="@d">@Domain.DayNames[d]</option> }
+                </select>
+            </div>
+            <div class="col-6">
+                <label asp-for="Input.StartTime" class="form-label"></label>
+                <input asp-for="Input.StartTime" asp-format="{0:HH:mm}" type="time" class="form-control" min="08:00" max="19:30" step="300" />
+                <span asp-validation-for="Input.StartTime" class="field-validation-error"></span>
+            </div>
+            <div class="col-6">
+                <label asp-for="Input.DurationMin" class="form-label"></label>
+                <select asp-for="Input.DurationMin" class="form-select">
+                    @foreach (var m in Domain.LessonDurations) { <option value="@m">@m хв</option> }
+                </select>
+            </div>
+            <div class="col-12">
+                <div id="conflicts" class="conflicts" aria-live="polite"
+                     hx-get="@Url.Page("Edit", "Check", new { id = Model.Input.Id == 0 ? (int?)null : Model.Input.Id })"
+                     hx-trigger="load, change from:closest form, input delay:400ms from:#Input_StartTime"
+                     hx-include="closest form" hx-target="this" hx-swap="innerHTML"></div>
+            </div>
+        </div>
+    </div>
+    <div class="card-x-foot">
+        <a asp-page="Index" class="btn btn-outline-secondary">Скасувати</a>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Зберегти</button>
+    </div>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

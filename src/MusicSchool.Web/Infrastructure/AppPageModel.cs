@@ -51,6 +51,41 @@ public abstract class AppPageModel : PageModel
         db.Entry(entity).Property("RowVersion").OriginalValue = Convert.FromBase64String(rowVersion);
     }
 
+    /// <summary>
+    /// Спільний сценарій збереження форми (створення або редагування):
+    /// 1) новий об'єкт або завантаження наявного з БД;
+    /// 2) TryUpdateModelAsync лише з ДОЗВОЛЕНИМИ полями (захист від over-posting: зайві поля з форми ігноруються);
+    /// 3) валідація атрибутів і бізнес-правил із сервісів;
+    /// 4) збереження з перекладом помилок БД і перевіркою RowVersion (оптимістичне блокування).
+    /// </summary>
+    protected async Task<(T? Entity, bool Ok)> SaveFormAsync<T>(AppDbContext db, int? id, string? rowVersion,
+        Func<T, Task<List<string>>>? rules, params System.Linq.Expressions.Expression<Func<T, object?>>[] fields) where T : class, new()
+    {
+        T? entity;
+        if (id is null or 0)
+        {
+            entity = new T();
+            db.Add(entity);
+        }
+        else
+        {
+            entity = await db.Set<T>().FindAsync(id);
+            if (entity is null) return (null, false);
+            if (db.Entry(entity).Metadata.FindProperty("RowVersion") is not null)
+                SetOriginalRowVersion(db, entity, rowVersion);
+        }
+
+        var ok = await TryUpdateModelAsync(entity, "Input", fields);
+        if (ok && rules is not null)
+            foreach (var problem in await rules(entity))
+            {
+                ModelState.AddModelError(string.Empty, problem);
+                ok = false;
+            }
+        if (ok) ok = await TrySaveAsync(db);
+        return (entity, ok);
+    }
+
     /// <summary>Вміст модального вікна підтвердження видалення.</summary>
     protected async Task<IActionResult> DeleteInfoAsync(DeleteImpactService impacts, string entity, int id)
     {

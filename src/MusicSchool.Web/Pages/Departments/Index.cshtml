@@ -1,0 +1,42 @@
+@page
+@model MusicSchool.Web.Pages.Departments.IndexModel
+@{ ViewData["Title"] = "Відділи"; }
+<div class="page-head">
+    <div><h1>Відділи</h1><p class="subtitle">Структурні підрозділи школи</p></div>
+    <a asp-page="Edit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Новий відділ</a>
+</div>
+<form class="filters row g-2 align-items-end" method="get" role="search" hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true">
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="f-q">Назва</label>
+        <input id="f-q" class="form-control" type="search" name="q" value="@Model.Q" placeholder="Пошук за назвою" hx-get="@Request.Path" hx-trigger="input changed delay:350ms, search" hx-include="closest form" />
+    </div>
+</form>
+<div id="list" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true">
+    @if (Model.List.Total == 0)
+    {
+        <div class="card-x empty-state"><i class="bi bi-diagram-3"></i>Відділів не знайдено.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table-x table-cards">
+                <thead hx-boost="true"><tr><th sort-key="name">Назва</th><th sort-key="teachers">Викладачів</th><th>Активних учнів</th><th class="actions"><span class="visually-hidden">Дії</span></th></tr></thead>
+                <tbody>
+                    @foreach (var d in Model.List.Items)
+                    {
+                        <tr>
+                            <td class="cell-title" data-label="Назва">@d.Name</td>
+                            <td data-label="Викладачів"><a asp-page="/Teachers/Index" asp-route-departmentId="@d.Id">@d.Teachers</a></td>
+                            <td data-label="Активних учнів">@d.Students</td>
+                            <td class="actions">
+                                <a asp-page="Edit" asp-route-id="@d.Id" class="btn btn-icon btn-sm btn-outline-secondary" aria-label="Редагувати @d.Name" title="Редагувати"><i class="bi bi-pencil"></i></a>
+                                <button type="button" class="btn btn-icon btn-sm btn-outline-danger" aria-label="Видалити @d.Name" title="Видалити" data-delete-url="@Url.Page("Index", "DeleteInfo", new { id = d.Id })"><i class="bi bi-trash3"></i></button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div hx-boost="true"><partial name="_Pager" model="(Model.List.Page, Model.List.Pages, Model.List.Total, Model.List.PageSize)" /></div>
+    }
+</div>

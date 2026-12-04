@@ -1,0 +1,132 @@
+@page
+@model MusicSchool.Web.Pages.Students.DetailsModel
+@{
+    var s = Model.Student;
+    ViewData["Title"] = s.FullName;
+    var admin = User.IsAdmin();
+}
+<nav aria-label="Навігація" class="mb-2"><a asp-page="Index" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>До списку учнів</a></nav>
+<div class="page-head">
+    <div class="d-flex align-items-center gap-3">
+        <span class="avatar avatar-lg" aria-hidden="true">@s.FullName[..1]</span>
+        <div>
+            <h1>@s.FullName</h1>
+            <p class="subtitle">@Model.Age р. · народж. @s.BirthDate.ToString("dd.MM.yyyy") · вступ @s.EnrollmentDate.ToString("dd.MM.yyyy")</p>
+        </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-outline-secondary" href="tel:@s.ParentPhone"><i class="bi bi-telephone me-1"></i><span class="mono">@s.ParentPhone</span></a>
+        @if (admin)
+        {
+            <a asp-page="/Enrollments/Edit" asp-route-studentId="@s.Id" class="btn btn-outline-primary"><i class="bi bi-journal-plus me-1"></i>Записати на програму</a>
+            <a asp-page="Edit" asp-route-id="@s.Id" class="btn btn-primary"><i class="bi bi-pencil me-1"></i>Редагувати</a>
+        }
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-xl-7">
+        <section class="card-x mb-3">
+            <div class="card-x-head"><h2>Програми навчання</h2></div>
+            <div class="card-x-body p-0">
+                @if (Model.Enrollments.Count == 0)
+                {
+                    <p class="p-3 mb-0 text-body-secondary">Учень ще не записаний на жодну програму.</p>
+                }
+                else
+                {
+                    <table class="table table-x table-cards mb-0">
+                        <thead><tr><th>Програма</th><th>Викладач</th><th>Статус</th><th>Оплата</th><th>За поточний місяць</th></tr></thead>
+                        <tbody>
+                            @foreach (var e in Model.Enrollments)
+                            {
+                                <tr>
+                                    <td class="cell-title" data-label="Програма">@e.Course<div class="small text-body-secondary fw-normal">@e.Instrument · з @e.Start.ToString("dd.MM.yyyy")</div></td>
+                                    <td data-label="Викладач">@(e.Teacher ?? "не призначено")</td>
+                                    <td data-label="Статус"><status-badge value="@e.Status" /></td>
+                                    <td data-label="Оплата">@e.Fee.ToString("N0") ₴/міс</td>
+                                    <td data-label="Поточний місяць">
+                                        @if (e.Status != Domain.EnrollmentStatus.Active) { <span class="text-body-secondary">—</span> }
+                                        else if (e.PaidThisMonth) { <span class="badge badge-soft badge-active">оплачено</span> }
+                                        else { <span class="badge badge-soft badge-debt">борг</span> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </section>
+
+        <section class="card-x">
+            <div class="card-x-head"><h2>Оплати</h2>
+                @if (admin) { <a asp-page="/Payments/Edit" asp-route-studentId="@s.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1"></i>Оплата</a> }
+            </div>
+            <div class="card-x-body p-0">
+                @if (Model.Payments.Count == 0)
+                {
+                    <p class="p-3 mb-0 text-body-secondary">Оплат ще немає.</p>
+                }
+                else
+                {
+                    <table class="table table-x table-cards mb-0">
+                        <thead><tr><th>За місяць</th><th>Програма</th><th>Сума</th><th>Спосіб</th><th>Дата</th></tr></thead>
+                        <tbody>
+                            @foreach (var p in Model.Payments)
+                            {
+                                <tr>
+                                    <td class="cell-title" data-label="Місяць">@p.Month.ToString("MMMM yyyy")</td>
+                                    <td data-label="Програма">@p.Course</td>
+                                    <td data-label="Сума">@p.Amount.ToString("N0") ₴</td>
+                                    <td data-label="Спосіб">@p.Method</td>
+                                    <td data-label="Дата">@p.Date.ToString("dd.MM.yyyy")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </section>
+    </div>
+
+    <div class="col-12 col-xl-5">
+        <section class="card-x mb-3">
+            <div class="card-x-head"><h2>Розклад на тиждень</h2></div>
+            <div class="card-x-body">
+                @if (Model.Lessons.Count == 0)
+                {
+                    <p class="mb-0 text-body-secondary">Занять у розкладі немає.</p>
+                }
+                @foreach (var l in Model.Lessons)
+                {
+                    <div class="lesson-card">
+                        <div class="d-flex justify-content-between"><span class="time">@Domain.DayNames[l.Day], @l.Start.ToString("HH:mm")–@l.End.ToString("HH:mm")</span><span class="muted">ауд. @l.Room</span></div>
+                        <div class="muted">@l.Course</div>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="card-x">
+            <div class="card-x-head"><h2>Концерти, іспити, конкурси</h2></div>
+            <div class="card-x-body">
+                @if (Model.Events.Count == 0)
+                {
+                    <p class="mb-0 text-body-secondary">Участі в подіях ще не було.</p>
+                }
+                <ul class="list-unstyled mb-0">
+                    @foreach (var ev in Model.Events)
+                    {
+                        <li class="d-flex justify-content-between align-items-start py-2 border-bottom">
+                            <div>
+                                <a asp-page="/Events/Details" asp-route-id="@ev.Id" class="fw-semibold text-decoration-none">@ev.Title</a>
+                                <div class="small text-body-secondary">@ev.Type · @ev.Date.ToString("dd.MM.yyyy")@(ev.Piece is null ? "" : " · " + ev.Piece)</div>
+                            </div>
+                            @if (ev.Grade is not null) { <span class="badge text-bg-primary fs-6">@ev.Grade</span> }
+                        </li>
+                    }
+                </ul>
+            </div>
+        </section>
+    </div>
+</div>

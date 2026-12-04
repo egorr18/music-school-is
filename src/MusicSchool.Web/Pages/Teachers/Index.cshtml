@@ -1,0 +1,54 @@
+@page
+@model MusicSchool.Web.Pages.Teachers.IndexModel
+@{ ViewData["Title"] = "Викладачі"; }
+<div class="page-head">
+    <div><h1>Викладачі</h1><p class="subtitle">Навантаження рахується за тижневим розкладом</p></div>
+    <a asp-page="Edit" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Новий викладач</a>
+</div>
+<form class="filters row g-2 align-items-end" method="get" role="search" hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" data-autosubmit>
+    <div class="col-12 col-md-5">
+        <label class="form-label" for="f-q">ПІБ, телефон або e-mail</label>
+        <input id="f-q" class="form-control" type="search" name="q" value="@Model.Q" placeholder="Пошук" hx-get="@Request.Path" hx-trigger="input changed delay:350ms, search" hx-include="closest form" />
+    </div>
+    <div class="col-7 col-md-4">
+        <label class="form-label" for="f-d">Відділ</label>
+        <select id="f-d" class="form-select" name="departmentId" asp-items="Model.Departments"><option value="">Усі</option></select>
+    </div>
+    <div class="col-5 col-md-3">
+        <label class="form-label" for="f-s">Ставка від, ₴</label>
+        <input id="f-s" class="form-control" type="number" name="salaryFrom" min="0" step="any" value="@Model.SalaryFrom" />
+    </div>
+</form>
+<div id="list" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true">
+    @if (Model.List.Total == 0)
+    {
+        <div class="card-x empty-state"><i class="bi bi-person-badge"></i>Викладачів не знайдено.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table-x table-cards">
+                <thead hx-boost="true"><tr><th sort-key="name">ПІБ</th><th>Контакти</th><th sort-key="department">Відділ</th><th sort-key="salary">Ставка</th><th>Учнів</th><th sort-key="hours">Годин/тиж</th><th class="actions"><span class="visually-hidden">Дії</span></th></tr></thead>
+                <tbody>
+                    @foreach (var t in Model.List.Items)
+                    {
+                        <tr>
+                            <td class="cell-title" data-label="ПІБ">@t.FullName</td>
+                            <td data-label="Контакти"><span class="mono">@t.Phone</span>@if (t.Email is not null) { <div class="small text-body-secondary">@t.Email</div> }</td>
+                            <td data-label="Відділ">@(t.Department ?? "—")</td>
+                            <td data-label="Ставка" class="num">@t.Salary.ToString("N0") ₴</td>
+                            <td data-label="Учнів"><a asp-page="/Students/Index" asp-route-teacherId="@t.Id">@t.Students</a></td>
+                            <td data-label="Годин/тиж" class="num">@((t.Minutes / 60.0).ToString("0.#"))</td>
+                            <td class="actions">
+                                <a asp-page="/Lessons/Index" asp-route-teacherId="@t.Id" class="btn btn-icon btn-sm btn-outline-secondary" aria-label="Розклад: @t.FullName" title="Розклад"><i class="bi bi-calendar-week"></i></a>
+                                <a asp-page="Edit" asp-route-id="@t.Id" class="btn btn-icon btn-sm btn-outline-secondary" aria-label="Редагувати @t.FullName" title="Редагувати"><i class="bi bi-pencil"></i></a>
+                                <button type="button" class="btn btn-icon btn-sm btn-outline-danger" aria-label="Видалити @t.FullName" title="Видалити" data-delete-url="@Url.Page("Index", "DeleteInfo", new { id = t.Id })"><i class="bi bi-trash3"></i></button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div hx-boost="true"><partial name="_Pager" model="(Model.List.Page, Model.List.Pages, Model.List.Total, Model.List.PageSize)" /></div>
+    }
+</div>

@@ -6,6 +6,15 @@
   var csrf = document.querySelector('meta[name="csrf-token"]');
   document.body.addEventListener('htmx:configRequest', function (e) {
     if (csrf) e.detail.headers['RequestVerificationToken'] = csrf.content;
+    // Порожні фільтри не потрапляють в адресу: /Students?q=Бо замість ?q=Бо&ageFrom=&ageTo=…
+    if (e.detail.verb === 'get') {
+      var p = e.detail.parameters;
+      if (p instanceof FormData) {
+        Array.from(p.keys()).forEach(function (k) { if (p.get(k) === '') p.delete(k); });
+      } else if (p) {
+        Object.keys(p).forEach(function (k) { if (p[k] === '') delete p[k]; });
+      }
+    }
   });
 
   // ---- Темна / світла тема ----
@@ -81,6 +90,11 @@
     if (f.hasAttribute('data-confirm') && !window.confirm(f.getAttribute('data-confirm'))) e.preventDefault();
   });
 
+  document.body.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-confirm-click]');
+    if (b && !window.confirm(b.getAttribute('data-confirm-click'))) e.preventDefault();
+  });
+
   // ---- Автовідправка фільтрів при зміні select/checkbox ----
   document.body.addEventListener('change', function (e) {
     var f = e.target.form;
@@ -93,6 +107,25 @@
   document.addEventListener('click', function (e) {
     var box = document.getElementById('search-suggest');
     if (box && !e.target.closest('.global-search')) box.innerHTML = '';
+  });
+
+  // ---- Маска телефону: завжди +380 і лише цифри (максимум 9 після коду) ----
+  document.body.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el.matches || !el.matches('input[data-phone]')) return;
+    var digits = el.value.replace(/\D/g, '');
+    if (digits.indexOf('380') === 0) digits = digits.slice(3);
+    else if (digits.indexOf('0') === 0) digits = digits.slice(1);
+    el.value = '+380' + digits.slice(0, 9);
+  });
+
+  // ---- Підставляємо суму оплати з вартості програми при виборі запису ----
+  document.body.addEventListener('change', function (e) {
+    var sel = e.target;
+    if (!sel.matches || !sel.matches('select[data-fee-target]')) return;
+    var opt = sel.options[sel.selectedIndex];
+    var input = document.querySelector(sel.getAttribute('data-fee-target'));
+    if (opt && input && opt.getAttribute('data-fee')) input.value = opt.getAttribute('data-fee');
   });
 
   function init(root) { showToasts(root); applyBars(root); }

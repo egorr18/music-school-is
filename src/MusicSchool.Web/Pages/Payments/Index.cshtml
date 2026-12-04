@@ -1,0 +1,64 @@
+@page
+@model MusicSchool.Web.Pages.Payments.IndexModel
+@{ ViewData["Title"] = "Оплати"; }
+<div class="page-head">
+    <div><h1>Оплати</h1><p class="subtitle">Одна оплата за місяць на кожен запис учня</p></div>
+    <div class="d-flex gap-2">
+        <a asp-page="/Reports/Debtors" class="btn btn-outline-secondary"><i class="bi bi-exclamation-diamond me-1"></i>Боржники</a>
+        <a asp-page="Edit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Внести оплату</a>
+    </div>
+</div>
+<form class="filters row g-2 align-items-end" method="get" role="search" hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" data-autosubmit>
+    <div class="col-12 col-md-3">
+        <label class="form-label" for="f-q">Учень</label>
+        <input id="f-q" class="form-control" type="search" name="q" value="@Model.Q" placeholder="ПІБ учня" hx-get="@Request.Path" hx-trigger="input changed delay:350ms, search" hx-include="closest form" />
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label" for="f-m">За місяць</label>
+        <input id="f-m" class="form-control" type="month" name="month" value="@Model.Month" />
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label" for="f-me">Спосіб</label>
+        <select id="f-me" class="form-select" name="method">
+            <option value="">Усі</option>
+            @foreach (var m in Domain.PaymentMethods) { <option value="@m" selected="@(Model.Method == m)">@m</option> }
+        </select>
+    </div>
+    <div class="col-12 col-md-4">
+        <label class="form-label" for="f-c">Програма</label>
+        <select id="f-c" class="form-select" name="courseId" asp-items="Model.Courses"><option value="">Усі</option></select>
+    </div>
+</form>
+<div id="list" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true">
+    @if (Model.List.Total == 0)
+    {
+        <div class="card-x empty-state"><i class="bi bi-cash-coin"></i>Оплат за цими критеріями немає.</div>
+    }
+    else
+    {
+        <p class="mb-2"><span class="text-body-secondary">Сума за вибіркою:</span> <strong class="num">@Model.Total.ToString("N0") ₴</strong> <span class="text-body-secondary">(@Model.List.Total оплат)</span></p>
+        <div class="table-wrap">
+            <table class="table table-x table-cards">
+                <thead hx-boost="true"><tr><th sort-key="month">За місяць</th><th sort-key="student">Учень</th><th>Програма</th><th sort-key="amount">Сума</th><th>Спосіб</th><th sort-key="date">Дата оплати</th><th class="actions"><span class="visually-hidden">Дії</span></th></tr></thead>
+                <tbody>
+                    @foreach (var p in Model.List.Items)
+                    {
+                        <tr>
+                            <td class="cell-title" data-label="Місяць">@p.Month.ToString("MMMM yyyy")</td>
+                            <td data-label="Учень"><a asp-page="/Students/Details" asp-route-id="@p.StudentId" class="link-body-emphasis text-decoration-none">@p.Student</a></td>
+                            <td data-label="Програма">@p.Course</td>
+                            <td data-label="Сума" class="num fw-semibold">@p.Amount.ToString("N0") ₴</td>
+                            <td data-label="Спосіб">@p.Method</td>
+                            <td data-label="Дата" class="num">@p.Date.ToString("dd.MM.yyyy")</td>
+                            <td class="actions">
+                                <a asp-page="Edit" asp-route-id="@p.Id" class="btn btn-icon btn-sm btn-outline-secondary" aria-label="Редагувати оплату" title="Редагувати"><i class="bi bi-pencil"></i></a>
+                                <button type="button" class="btn btn-icon btn-sm btn-outline-danger" aria-label="Видалити оплату" title="Видалити" data-delete-url="@Url.Page("Index", "DeleteInfo", new { id = p.Id })"><i class="bi bi-trash3"></i></button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div hx-boost="true"><partial name="_Pager" model="(Model.List.Page, Model.List.Pages, Model.List.Total, Model.List.PageSize)" /></div>
+    }
+</div>

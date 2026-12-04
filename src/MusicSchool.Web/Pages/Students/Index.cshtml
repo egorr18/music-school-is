@@ -1,0 +1,119 @@
+@page
+@model MusicSchool.Web.Pages.Students.IndexModel
+@{
+    ViewData["Title"] = "Учні";
+    var f = Model.F;
+    var admin = User.IsAdmin();
+}
+<div class="page-head">
+    <div>
+        <h1>Учні</h1>
+        <p class="subtitle">@(admin ? "Усі учні школи" : "Лише ваші учні") · пошук за кількома критеріями одночасно</p>
+    </div>
+    @if (admin)
+    {
+        <a asp-page="Edit" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Новий учень</a>
+    }
+</div>
+
+<form class="filters row g-2 align-items-end" method="get" role="search" aria-label="Фільтри учнів"
+      hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" data-autosubmit>
+    <div class="col-12 col-md-4 col-xl-3">
+        <label class="form-label" for="f-q">ПІБ або телефон</label>
+        <input id="f-q" class="form-control" type="search" name="q" value="@f.Q" placeholder="Напр., Коваль" autocomplete="off"
+               hx-get="@Request.Path" hx-trigger="input changed delay:350ms, search" hx-include="closest form" />
+    </div>
+    <div class="col-6 col-md-2 col-xl-1">
+        <label class="form-label" for="f-af">Вік від</label>
+        <input id="f-af" class="form-control" type="number" name="ageFrom" min="5" max="19" value="@f.AgeFrom" />
+    </div>
+    <div class="col-6 col-md-2 col-xl-1">
+        <label class="form-label" for="f-at">до</label>
+        <input id="f-at" class="form-control" type="number" name="ageTo" min="5" max="19" value="@f.AgeTo" />
+    </div>
+    <div class="col-12 col-md-4 col-xl-2">
+        <label class="form-label" for="f-i">Інструмент</label>
+        <select id="f-i" class="form-select" name="instrumentId" asp-items="@(new SelectList(Model.Instruments, "Value", "Text", f.InstrumentId))">
+            <option value="">Усі</option>
+        </select>
+    </div>
+    @if (admin)
+    {
+        <div class="col-12 col-md-4 col-xl-2">
+            <label class="form-label" for="f-t">Викладач</label>
+            <select id="f-t" class="form-select" name="teacherId" asp-items="@(new SelectList(Model.Teachers, "Value", "Text", f.TeacherId))">
+                <option value="">Усі</option>
+            </select>
+        </div>
+    }
+    <div class="col-6 col-md-2 col-xl-1">
+        <label class="form-label" for="f-s">Статус</label>
+        <select id="f-s" class="form-select" name="status">
+            <option value="">Усі</option>
+            @foreach (var s in Domain.EnrollmentStatus.All)
+            {
+                <option value="@s" selected="@(f.Status == s)">@s</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-2 col-xl-1">
+        <label class="form-label" for="f-d">Борг</label>
+        <select id="f-d" class="form-select" name="hasDebt">
+            <option value="">Усі</option>
+            <option value="true" selected="@(f.HasDebt == true)">є борг</option>
+            <option value="false" selected="@(f.HasDebt == false)">без боргу</option>
+        </select>
+    </div>
+    <div class="col-12 col-xl-1 d-flex gap-2">
+        <noscript><button class="btn btn-primary" type="submit">Знайти</button></noscript>
+        <a class="btn btn-outline-secondary w-100" href="@Request.Path" title="Скинути фільтри"><i class="bi bi-x-lg"></i><span class="d-xl-none ms-1">Скинути</span></a>
+    </div>
+</form>
+
+<div id="list" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true">
+    @if (Model.List.Total == 0)
+    {
+        <div class="card-x empty-state"><i class="bi bi-people"></i>Учнів за цими критеріями не знайдено.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table-x table-cards">
+                <thead hx-boost="true">
+                    <tr>
+                        <th sort-key="name">ПІБ</th>
+                        <th sort-key="age">Вік</th>
+                        <th sort-key="phone">Телефон батьків</th>
+                        <th>Програми</th>
+                        <th>Оплата</th>
+                        <th class="actions"><span class="visually-hidden">Дії</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.List.Items)
+                    {
+                        <tr data-href="@Url.Page("Details", new { id = s.Id })">
+                            <td class="cell-title" data-label="ПІБ"><a asp-page="Details" asp-route-id="@s.Id" class="link-body-emphasis text-decoration-none">@s.FullName</a></td>
+                            <td data-label="Вік">@s.Age</td>
+                            <td data-label="Телефон" class="mono">@s.Phone</td>
+                            <td data-label="Програми">@(string.IsNullOrEmpty(s.Programs) ? "—" : s.Programs)</td>
+                            <td data-label="Оплата">
+                                @if (s.HasDebt) { <span class="badge badge-soft badge-debt">борг</span> }
+                                else { <span class="badge badge-soft badge-active">оплачено</span> }
+                            </td>
+                            <td class="actions">
+                                @if (admin)
+                                {
+                                    <a asp-page="Edit" asp-route-id="@s.Id" class="btn btn-icon btn-sm btn-outline-secondary" title="Редагувати" aria-label="Редагувати @s.FullName"><i class="bi bi-pencil"></i></a>
+                                    <button type="button" class="btn btn-icon btn-sm btn-outline-danger" title="Видалити" aria-label="Видалити @s.FullName"
+                                            data-delete-url="@Url.Page("Index", "DeleteInfo", new { id = s.Id })"><i class="bi bi-trash3"></i></button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div hx-boost="true"><partial name="_Pager" model="(Model.List.Page, Model.List.Pages, Model.List.Total, Model.List.PageSize)" /></div>
+    }
+</div>

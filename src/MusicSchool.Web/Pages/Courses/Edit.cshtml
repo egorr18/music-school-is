@@ -1,0 +1,37 @@
+@page
+@model MusicSchool.Web.Pages.Courses.EditModel
+@{ ViewData["Title"] = Model.Input.Id == 0 ? "Нова програма" : "Редагування програми"; }
+<nav class="mb-2" aria-label="Навігація"><a asp-page="Index" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>До списку</a></nav>
+<div class="page-head"><div><h1>@ViewData["Title"]</h1><p class="subtitle">Пара «назва + інструмент» унікальна</p></div></div>
+<form method="post" class="card-x form-card" novalidate>
+    <div class="card-x-body">
+        <partial name="_FormErrors" />
+        <div class="row g-3">
+            <div class="col-12">
+                <label asp-for="Input.Name" class="form-label"></label>
+                <input asp-for="Input.Name" class="form-control" placeholder="Напр., Фортепіано. Базовий курс" />
+                <span asp-validation-for="Input.Name" class="field-validation-error"></span>
+            </div>
+            <div class="col-12 col-md-6">
+                <label asp-for="Input.InstrumentId" class="form-label"></label>
+                <select asp-for="Input.InstrumentId" asp-items="Model.Instruments" class="form-select"><option value="0">— оберіть —</option></select>
+                <span asp-validation-for="Input.InstrumentId" class="field-validation-error"></span>
+            </div>
+            <div class="col-6 col-md-3">
+                <label asp-for="Input.DurationYears" class="form-label"></label>
+                <input asp-for="Input.DurationYears" class="form-control" min="1" max="8" />
+                <span asp-validation-for="Input.DurationYears" class="field-validation-error"></span>
+            </div>
+            <div class="col-6 col-md-3">
+                <label asp-for="Input.MonthlyFee" class="form-label"></label>
+                <input asp-for="Input.MonthlyFee" class="form-control" min="0" step="any" />
+                <span asp-validation-for="Input.MonthlyFee" class="field-validation-error"></span>
+            </div>
+        </div>
+    </div>
+    <div class="card-x-foot">
+        <a asp-page="Index" class="btn btn-outline-secondary">Скасувати</a>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Зберегти</button>
+    </div>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

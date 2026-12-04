@@ -1,0 +1,46 @@
+@page
+@model MusicSchool.Web.Pages.Students.EditModel
+@{
+    var isNew = Model.Input.Id == 0;
+    ViewData["Title"] = isNew ? "Новий учень" : "Редагування учня";
+}
+<nav aria-label="Навігація" class="mb-2">
+    <a asp-page="@(isNew ? "Index" : "Details")" asp-route-id="@(isNew ? null : Model.Input.Id)" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Назад</a>
+</nav>
+<div class="page-head"><div><h1>@ViewData["Title"]</h1><p class="subtitle">Вік на дату вступу: від @Domain.MinAge до @Domain.MaxAge років</p></div></div>
+
+<form method="post" class="card-x form-card" novalidate>
+    <div class="card-x-body">
+        <partial name="_FormErrors" />
+        <input type="hidden" asp-for="RowVersion" />
+        <div class="row g-3">
+            <div class="col-12">
+                <label asp-for="Input.FullName" class="form-label"></label>
+                <input asp-for="Input.FullName" class="form-control" placeholder="Прізвище Ім'я По батькові" autocomplete="off" />
+                <span asp-validation-for="Input.FullName" class="field-validation-error"></span>
+            </div>
+            <div class="col-12 col-md-6">
+                <label asp-for="Input.BirthDate" class="form-label"></label>
+                <input asp-for="Input.BirthDate" class="form-control" />
+                <span asp-validation-for="Input.BirthDate" class="field-validation-error"></span>
+            </div>
+            <div class="col-12 col-md-6">
+                <label asp-for="Input.EnrollmentDate" class="form-label"></label>
+                <input asp-for="Input.EnrollmentDate" class="form-control" />
+                <span asp-validation-for="Input.EnrollmentDate" class="field-validation-error"></span>
+            </div>
+            <div class="col-12 col-md-6">
+                <label asp-for="Input.ParentPhone" class="form-label"></label>
+                <input asp-for="Input.ParentPhone" class="form-control mono" type="tel" inputmode="tel" data-phone placeholder="+380XXXXXXXXX" maxlength="13" />
+                <div class="form-text">Формат +380XXXXXXXXX — для зв’язку з батьками.</div>
+                <span asp-validation-for="Input.ParentPhone" class="field-validation-error"></span>
+            </div>
+        </div>
+    </div>
+    <div class="card-x-foot">
+        <a asp-page="Index" class="btn btn-outline-secondary">Скасувати</a>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Зберегти</button>
+    </div>
+</form>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

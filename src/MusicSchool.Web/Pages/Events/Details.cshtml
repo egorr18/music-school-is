@@ -1,0 +1,103 @@
+@page
+@model MusicSchool.Web.Pages.Events.DetailsModel
+@{
+    var ev = Model.Event;
+    ViewData["Title"] = ev.Title;
+    var admin = User.IsAdmin();
+    var canGradeAny = Model.Graded && Model.Participants.Any(p => p.CanGrade);
+}
+<nav class="mb-2" aria-label="Навігація"><a asp-page="Index" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>До подій</a></nav>
+<div class="page-head">
+    <div>
+        <h1>@ev.Title</h1>
+        <p class="subtitle">
+            <span class="badge badge-soft @(Model.Graded ? "badge-paused" : "badge-active") me-1">@ev.Type</span>
+            @ev.EventDate.ToString("dddd, dd MMMM yyyy, HH:mm") · @(ev.Classroom is null ? "поза школою" : "ауд. " + ev.Classroom.Number)
+        </p>
+    </div>
+    @if (admin) { <a asp-page="Edit" asp-route-id="@ev.Id" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Редагувати</a> }
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-xl-8">
+        <section class="card-x">
+            <div class="card-x-head">
+                <h2>Учасники (@Model.Participants.Count)</h2>
+                @if (!Model.Graded) { <span class="small text-body-secondary">Концерт не оцінюється</span> }
+                else if (!admin) { <span class="small text-body-secondary">Ви оцінюєте лише своїх учнів</span> }
+            </div>
+            @if (Model.Participants.Count == 0)
+            {
+                <div class="card-x-body text-body-secondary">Учасників ще немає.</div>
+            }
+            else
+            {
+                <form method="post" asp-page-handler="Grades" asp-route-id="@ev.Id">
+                    <table class="table table-x table-cards mb-0">
+                        <thead><tr><th>Учень</th><th>Твір</th><th>Оцінка (1–12)</th>@if (admin) { <th class="actions"><span class="visually-hidden">Дії</span></th> }</tr></thead>
+                        <tbody>
+                            @foreach (var p in Model.Participants)
+                            {
+                                <tr>
+                                    <td class="cell-title" data-label="Учень">
+                                        @if (p.CanGrade || admin) { <a asp-page="/Students/Details" asp-route-id="@p.StudentId" class="link-body-emphasis text-decoration-none">@p.Student</a> }
+                                        else { @p.Student }
+                                    </td>
+                                    <td data-label="Твір">@(p.Piece ?? "—")</td>
+                                    <td data-label="Оцінка">
+                                        @if (Model.Graded && p.CanGrade)
+                                        {
+                                            <label class="visually-hidden" for="g-@p.Id">Оцінка: @p.Student</label>
+                                            <input id="g-@p.Id" class="form-control grade-input" type="number" min="1" max="12" step="1" inputmode="numeric" name="Grades[@p.Id]" value="@p.Grade" />
+                                        }
+                                        else if (p.Grade is not null) { <span class="badge text-bg-primary fs-6">@p.Grade</span> }
+                                        else { <span class="text-body-secondary">—</span> }
+                                    </td>
+                                    @if (admin)
+                                    {
+                                        <td class="actions">
+                                            <button type="submit" class="btn btn-icon btn-sm btn-outline-danger" formaction="@Url.Page("Details", "Remove", new { id = ev.Id, participantId = p.Id })"
+                                                    data-confirm-click="Прибрати @p.Student з учасників?" aria-label="Прибрати @p.Student" title="Прибрати"><i class="bi bi-person-dash"></i></button>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    @if (canGradeAny)
+                    {
+                        <div class="card-x-foot"><button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Зберегти оцінки</button></div>
+                    }
+                </form>
+            }
+        </section>
+    </div>
+
+    <div class="col-12 col-xl-4">
+        @if (admin)
+        {
+            <section class="card-x mb-3">
+                <div class="card-x-head"><h2>Додати учасника</h2></div>
+                <form method="post" asp-page-handler="Add" asp-route-id="@ev.Id" class="card-x-body">
+                    <label class="form-label" for="NewStudentId">Учень</label>
+                    <select class="form-select mb-2" id="NewStudentId" name="NewStudentId" asp-items="Model.Candidates"><option value="0">— оберіть —</option></select>
+                    <label class="form-label" for="NewPiece">Твір (необов'язково)</label>
+                    <input class="form-control mb-3" id="NewPiece" name="NewPiece" maxlength="150" placeholder="Напр., Й. С. Бах. Менует соль мажор" />
+                    <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-person-plus me-1"></i>Додати</button>
+                </form>
+            </section>
+        }
+        @if (Model.Graded && Model.Participants.Any(p => p.Grade is not null))
+        {
+            var grades = Model.Participants.Where(p => p.Grade is not null).Select(p => (int)p.Grade!.Value).ToList();
+            <section class="card-x">
+                <div class="card-x-head"><h2>Підсумки</h2></div>
+                <dl class="card-x-body dl-grid">
+                    <dt>Оцінено</dt><dd>@grades.Count з @Model.Participants.Count</dd>
+                    <dt>Середній бал</dt><dd class="fw-semibold">@grades.Average().ToString("0.0")</dd>
+                    <dt>Мін. / макс.</dt><dd>@grades.Min() / @grades.Max()</dd>
+                </dl>
+            </section>
+        }
+    </div>
+</div>
