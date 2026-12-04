@@ -24,12 +24,12 @@
             </div>
             <div class="col-6 col-md-4">
                 <label asp-for="Input.Amount" class="form-label"></label>
-                <input asp-for="Input.Amount" class="form-control" min="1" step="any" />
+                <input asp-for="Input.Amount" type="number" class="form-control" min="1" step="any" />
                 <span asp-validation-for="Input.Amount" class="field-validation-error"></span>
             </div>
             <div class="col-6 col-md-4">
                 <label asp-for="Input.PaymentDate" class="form-label"></label>
-                <input asp-for="Input.PaymentDate" class="form-control" />
+                <input asp-for="Input.PaymentDate" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" />
                 <span asp-validation-for="Input.PaymentDate" class="field-validation-error"></span>
             </div>
             <div class="col-6 col-md-4">

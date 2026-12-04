@@ -29,12 +29,12 @@
             </div>
             <div class="col-6 col-md-3">
                 <label asp-for="Input.HireDate" class="form-label"></label>
-                <input asp-for="Input.HireDate" class="form-control" />
+                <input asp-for="Input.HireDate" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" />
                 <span asp-validation-for="Input.HireDate" class="field-validation-error"></span>
             </div>
             <div class="col-6 col-md-3">
                 <label asp-for="Input.Salary" class="form-label"></label>
-                <input asp-for="Input.Salary" class="form-control" min="1000" step="any" />
+                <input asp-for="Input.Salary" type="number" class="form-control" min="1000" step="any" />
                 <span asp-validation-for="Input.Salary" class="field-validation-error"></span>
             </div>
         </div>

@@ -76,6 +76,12 @@ public abstract class AppPageModel : PageModel
         }
 
         var ok = await TryUpdateModelAsync(entity, "Input", fields);
+        if (!ok)
+        {
+            var log = HttpContext.RequestServices.GetRequiredService<ILogger<AppPageModel>>();
+            foreach (var (key, entry) in ModelState.Where(e => e.Value!.Errors.Count > 0))
+                log.LogInformation("Валідація {Key}: {Errors}", key, string.Join("; ", entry!.Errors.Select(e => e.ErrorMessage)));
+        }
         if (ok && rules is not null)
             foreach (var problem in await rules(entity))
             {
@@ -118,5 +124,3 @@ public abstract class AppPageModel : PageModel
     protected static SelectList Options<T>(IEnumerable<T> items, Func<T, object> value, Func<T, string> text, object? selected = null) =>
         new(items.Select(i => new { Value = value(i), Text = text(i) }), "Value", "Text", selected);
 }
-
-public record DeleteConfirmVm(DeleteImpactService.Impact Impact, string PostUrl);

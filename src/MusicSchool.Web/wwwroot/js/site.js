@@ -137,7 +137,30 @@
     if (opt && input && opt.getAttribute('data-fee')) input.value = opt.getAttribute('data-fee');
   });
 
-  function init(root) { showToasts(root); applyBars(root); }
+  // ---- Мобільні фільтри: згортаємо всі поля, крім першого ----
+  function setupFilters(root) {
+    (root || document).querySelectorAll('form.filters').forEach(function (f) {
+      var fields = Array.prototype.filter.call(f.children, function (c) { return c.tagName === 'DIV'; });
+      if (fields.length < 3 || f.querySelector('.filter-toggle-wrap')) return;
+      var active = fields.slice(1).filter(function (d) {
+        return Array.prototype.some.call(d.querySelectorAll('input:not([type=hidden]),select'), function (i) { return i.value !== ''; });
+      }).length;
+      var wrap = document.createElement('div');
+      wrap.className = 'col-12 filter-toggle-wrap';
+      wrap.innerHTML = '<button type="button" class="btn btn-sm btn-outline-secondary w-100"><i class="bi bi-sliders me-1"></i>Фільтри</button>';
+      var btn = wrap.firstChild;
+      if (active > 0) btn.insertAdjacentHTML('beforeend', ' <span class="badge text-bg-primary ms-1">' + active + '</span>');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.addEventListener('click', function () {
+        var open = f.classList.toggle('open');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      fields[0].insertAdjacentElement('afterend', wrap);
+    });
+  }
+
+  function init(root) {
+    setupFilters(root); showToasts(root); applyBars(root); }
   document.addEventListener('DOMContentLoaded', function () { init(document); });
   document.body.addEventListener('htmx:afterSwap', function (e) { init(e.detail.target); });
   document.body.addEventListener('htmx:responseError', function () {

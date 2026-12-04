@@ -200,3 +200,11 @@ body { background: var(--bs-body-bg); }
 .table-x td.heat-2 { --bs-table-bg-type: rgba(79,70,229,.28); }
 .table-x td.heat-3 { --bs-table-bg-type: rgba(79,70,229,.48); color: #fff; }
 .table-x td.heat-4 { --bs-table-bg-type: rgba(79,70,229,.72); color: #fff; }
+/* Мобільні фільтри: видно перше поле, решта — за кнопкою «Фільтри» */
+.filter-toggle-wrap { display: none; }
+@media (max-width: 767.98px) {
+  .filters > .filter-toggle-wrap { display: block; }
+  .filters:not(.open) > div:not(:first-of-type):not(.filter-toggle-wrap) { display: none; }
+}
+/* Контраст WCAG AA для другорядних кнопок у темній темі */
+[data-bs-theme="dark"] .btn-outline-secondary { --bs-btn-color: #b8bfd0; --bs-btn-border-color: #4a5068; --bs-btn-hover-bg: #2a2f45; --bs-btn-hover-border-color: #5b6280; --bs-btn-hover-color: #fff; }

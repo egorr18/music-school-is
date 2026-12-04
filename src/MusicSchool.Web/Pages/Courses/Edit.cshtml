@@ -24,7 +24,7 @@
             </div>
             <div class="col-6 col-md-3">
                 <label asp-for="Input.MonthlyFee" class="form-label"></label>
-                <input asp-for="Input.MonthlyFee" class="form-control" min="0" step="any" />
+                <input asp-for="Input.MonthlyFee" type="number" class="form-control" min="0" step="any" />
                 <span asp-validation-for="Input.MonthlyFee" class="field-validation-error"></span>
             </div>
         </div>

@@ -21,12 +21,12 @@
             </div>
             <div class="col-12 col-md-6">
                 <label asp-for="Input.BirthDate" class="form-label"></label>
-                <input asp-for="Input.BirthDate" class="form-control" />
+                <input asp-for="Input.BirthDate" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" />
                 <span asp-validation-for="Input.BirthDate" class="field-validation-error"></span>
             </div>
             <div class="col-12 col-md-6">
                 <label asp-for="Input.EnrollmentDate" class="form-label"></label>
-                <input asp-for="Input.EnrollmentDate" class="form-control" />
+                <input asp-for="Input.EnrollmentDate" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" />
                 <span asp-validation-for="Input.EnrollmentDate" class="field-validation-error"></span>
             </div>
             <div class="col-12 col-md-6">

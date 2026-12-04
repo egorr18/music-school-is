@@ -1,0 +1,31 @@
+# Запуск: скопіюйте .env.example у .env, задайте паролі, потім `docker compose up --build`.
+# Застосунок: http://localhost:8080 (міграції та тестові дані застосовуються автоматично).
+services:
+  db:
+    # azure-sql-edge працює і на Intel/AMD, і на Apple Silicon; для Windows/Linux x64 можна
+    # підставити mcr.microsoft.com/mssql/server:2022-latest через змінну MSSQL_IMAGE у .env
+    image: ${MSSQL_IMAGE:-mcr.microsoft.com/azure-sql-edge:latest}
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:?Задайте SA_PASSWORD у файлі .env}
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+    restart: unless-stopped
+
+  web:
+    build: .
+    depends_on:
+      - db
+    environment:
+      ConnectionStrings__Default: "Server=db,1433;Database=MusicSchoolIS;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True"
+      Seed__AdminPassword: ${ADMIN_PASSWORD:?Задайте ADMIN_PASSWORD у файлі .env}
+      Seed__TeacherPassword: ${TEACHER_PASSWORD:?Задайте TEACHER_PASSWORD у файлі .env}
+    ports:
+      - "8080:8080"
+    # Поки SQL Server стартує, перші спроби підключення можуть не вдатися: контейнер перезапуститься
+    restart: on-failure
+
+volumes:
+  mssql-data:

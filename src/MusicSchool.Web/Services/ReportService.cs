@@ -71,16 +71,6 @@ public record RoomLoadRow(
     [property: Display(Name = "Сб, %")] int Sat,
     [property: Display(Name = "За тиждень, %")] int Week);
 
-public class StudentFilter
-{
-    public string? Q { get; set; }
-    public int? AgeFrom { get; set; }
-    public int? AgeTo { get; set; }
-    public int? InstrumentId { get; set; }
-    public int? TeacherId { get; set; }
-    public string? Status { get; set; }
-    public bool? HasDebt { get; set; }
-}
 
 /// <summary>
 /// Інформаційно-пошукові запити. Усі написані через LINQ: EF Core перетворює їх на SQL

@@ -74,6 +74,7 @@ builder.Services.AddRazorPages(o =>
 }).AddMvcOptions(o =>
 {
     // Українські повідомлення про помилки введення (замість стандартних англійських)
+    o.ModelMetadataDetailsProviders.Add(new UkrainianValidationMetadataProvider());
     var m = o.ModelBindingMessageProvider;
     m.SetValueMustBeANumberAccessor(f => $"Поле «{f}» має бути числом.");
     m.SetValueMustNotBeNullAccessor(v => "Поле обов'язкове.");
