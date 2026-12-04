@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using MusicSchool.Web.Data;
 using MusicSchool.Web.Infrastructure;
 using MusicSchool.Web.Models;
+using MusicSchool.Web.Services;
 
 namespace MusicSchool.Web.Pages.Events;
 
@@ -29,19 +30,15 @@ public class DetailsModel(AppDbContext db) : AppPageModel
     {
         var ev = await db.Events.FindAsync(id);
         if (ev is null) return NotFound();
-        if (!Domain.EventType.Graded.Contains(ev.Type))
+        // Бізнес-правило 7 (EventRules): лише іспит/конкурс і оцінка 1–12
+        var problem = Grades.Values.Select(g => EventRules.GradeProblem(ev.Type, g)).FirstOrDefault(p => p is not null);
+        if (problem is not null)
         {
-            Toast("Концерт не оцінюється: оцінки виставляються лише за іспити й конкурси", "danger");
+            Toast(problem, "danger");
             return RedirectToPage(new { id });
         }
         var allowed = await AllowedParticipantIdsAsync(id);
         var participants = await db.EventParticipants.Where(p => p.EventId == id && allowed.Contains(p.Id)).ToListAsync();
-        var bad = Grades.Values.Any(g => g is < 1 or > 12);
-        if (bad)
-        {
-            Toast("Оцінка має бути від 1 до 12", "danger");
-            return RedirectToPage(new { id });
-        }
         var changed = 0;
         foreach (var p in participants)
             if (Grades.TryGetValue(p.Id, out var g) && p.Grade != g) { p.Grade = g; changed++; }

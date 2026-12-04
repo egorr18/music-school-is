@@ -1,0 +1,81 @@
+@page
+@model MusicSchool.Web.Pages.Audit.IndexModel
+@using MusicSchool.Web.Pages.Audit
+@{ ViewData["Title"] = "Журнал змін"; }
+<div class="page-head">
+    <div><h1>Журнал змін</h1><p class="subtitle">Кожне додавання, редагування й видалення: хто, коли і що саме змінилося</p></div>
+</div>
+<form class="filters row g-2 align-items-end" method="get" hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" data-autosubmit>
+    <div class="col-12 col-md-3">
+        <label class="form-label" for="f-u">Користувач</label>
+        <select id="f-u" class="form-select" name="userName">
+            <option value="">Усі</option>
+            @foreach (var u in Model.Users) { <option value="@u" selected="@(Model.UserName == u)">@u</option> }
+        </select>
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label" for="f-e">Сутність</label>
+        <select id="f-e" class="form-select" name="entity">
+            <option value="">Усі</option>
+            @foreach (var e in IndexModel.EntityNames) { <option value="@e.Key" selected="@(Model.Entity == e.Key)">@e.Value</option> }
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label" for="f-a">Дія</label>
+        <select id="f-a" class="form-select" name="act">
+            <option value="">Усі</option>
+            @foreach (var a in IndexModel.ActionNames) { <option value="@a.Key" selected="@(Model.Act == a.Key)">@a.Value</option> }
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label" for="f-f">Від</label>
+        <input id="f-f" class="form-control" type="date" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label" for="f-t">До</label>
+        <input id="f-t" class="form-control" type="date" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" />
+    </div>
+</form>
+<div id="list" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true">
+    @if (Model.List.Total == 0)
+    {
+        <div class="card-x empty-state"><i class="bi bi-clock-history"></i>Змін за цими критеріями немає. Внесіть будь-яку зміну в довідниках — вона з’явиться тут.</div>
+    }
+    else
+    {
+        <div class="audit-list">
+            @foreach (var r in Model.List.Items)
+            {
+                var kind = r.Action switch { "Create" => "badge-active", "Delete" => "badge-debt", _ => "badge-paused" };
+                <article class="card-x mb-2">
+                    <div class="card-x-head flex-wrap">
+                        <div>
+                            <span class="badge badge-soft @kind me-1">@(IndexModel.ActionNames.GetValueOrDefault(r.Action, r.Action))</span>
+                            <strong>@(IndexModel.EntityNames.GetValueOrDefault(r.Entity, r.Entity)) #@r.EntityId</strong>
+                        </div>
+                        <div class="small text-body-secondary"><i class="bi bi-person me-1"></i>@r.User · <time datetime="@r.At.ToString("s")">@r.At.ToString("dd.MM.yyyy HH:mm:ss")</time></div>
+                    </div>
+                    @if (r.Changes.Count > 0)
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm table-x mb-0">
+                                <thead><tr><th>Поле</th>@if (r.Action != "Create") { <th>Було</th> }@if (r.Action != "Delete") { <th>Стало</th> }</tr></thead>
+                                <tbody>
+                                    @foreach (var c in r.Changes)
+                                    {
+                                        <tr>
+                                            <td class="mono small">@c.Field</td>
+                                            @if (r.Action != "Create") { <td class="diff-before">@c.Before</td> }
+                                            @if (r.Action != "Delete") { <td class="diff-after">@c.After</td> }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </article>
+            }
+        </div>
+        <div hx-boost="true"><partial name="_Pager" model="(Model.List.Page, Model.List.Pages, Model.List.Total, Model.List.PageSize)" /></div>
+    }
+</div>
