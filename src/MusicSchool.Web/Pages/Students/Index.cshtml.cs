@@ -34,6 +34,13 @@ public class IndexModel(AppDbContext db, ReportService reports, DeleteImpactServ
         Teachers = Options(await db.Teachers.AsNoTracking().OrderBy(t => t.FullName).ToListAsync(), t => t.Id, t => t.FullName);
     }
 
+    /// <summary>Експорт результатів пошуку (запит 7) у CSV з тими самими фільтрами.</summary>
+    public async Task<IActionResult> OnGetCsvAsync()
+    {
+        var rows = await reports.ProjectStudents(reports.SearchStudents(F, TeacherScope).OrderBy(s => s.FullName)).ToListAsync();
+        return File(Csv.Build(rows), "text/csv; charset=utf-8", $"uchni-{DateTime.Today:yyyy-MM-dd}.csv");
+    }
+
     public async Task<IActionResult> OnGetDeleteInfoAsync(int id) =>
         User.IsAdmin() ? await DeleteInfoAsync(impacts, "student", id) : Forbid();
 

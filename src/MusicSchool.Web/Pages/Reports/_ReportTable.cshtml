@@ -1,0 +1,41 @@
+@model System.Collections.IEnumerable
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+@{
+    var items = Model.Cast<object>().ToList();
+    var type = Model.GetType().GetGenericArguments().FirstOrDefault() ?? items.FirstOrDefault()?.GetType();
+    var props = type?.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.Name != "Id").ToArray() ?? [];
+    bool IsNum(PropertyInfo p) => p.PropertyType == typeof(int) || p.PropertyType == typeof(decimal) || p.PropertyType == typeof(double);
+}
+@if (items.Count == 0)
+{
+    <div class="card-x empty-state"><i class="bi bi-inbox"></i>За обраними умовами даних немає.</div>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="table table-x table-cards">
+            <thead>
+                <tr>
+                    @foreach (var p in props)
+                    {
+                        <th class="@(IsNum(p) ? "text-end" : "")">@(p.GetCustomAttribute<DisplayAttribute>()?.Name ?? p.Name)</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in items)
+                {
+                    <tr>
+                        @for (var i = 0; i < props.Length; i++)
+                        {
+                            var p = props[i];
+                            <td class="@(i == 0 ? "cell-title" : "") @(IsNum(p) ? "num text-end" : "")" data-label="@(p.GetCustomAttribute<DisplayAttribute>()?.Name ?? p.Name)">@Csv.Format(p.GetValue(row))</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="small text-body-secondary mt-2">Рядків: @items.Count</p>
+}

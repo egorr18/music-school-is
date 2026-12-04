@@ -1,0 +1,16 @@
+@page
+@model MusicSchool.Web.Pages.Reports.ScheduleModel
+@{ ViewData["Title"] = "Розклад на тиждень"; }
+<partial name="_ReportHead" model='("1. Розклад на тиждень", "Заняття за днями: аудиторія, викладач, учень, програма")' />
+<form class="filters row g-2 align-items-end" method="get" hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" data-autosubmit>
+    @if (User.IsAdmin())
+    {
+        <div class="col-12 col-md-5"><label class="form-label" for="f-t">Викладач</label><select id="f-t" class="form-select" name="teacherId" asp-items="Model.Teachers"><option value="">Усі</option></select></div>
+    }
+    <div class="col-6 col-md-4"><label class="form-label" for="f-r">Аудиторія</label><select id="f-r" class="form-select" name="classroomId" asp-items="Model.Rooms"><option value="">Усі</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="f-d">День</label>
+        <select id="f-d" class="form-select" name="day"><option value="">Усі</option>
+            @for (var d = 1; d <= 7; d++) { <option value="@d" selected="@(Model.Day == d)">@Domain.DayNames[d]</option> }
+        </select></div>
+</form>
+<div id="list"><partial name="_ReportTable" model="Model.Rows" /></div>

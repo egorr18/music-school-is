@@ -1,0 +1,10 @@
+@page
+@model MusicSchool.Web.Pages.Reports.PerformanceModel
+@{ ViewData["Title"] = "Успішність"; }
+<partial name="_ReportHead" model='("6. Успішність", "Середня оцінка учнів на іспитах і конкурсах за викладачами та програмами")' />
+<form class="filters row g-2 align-items-end" method="get" hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" data-autosubmit>
+    <div class="col-6 col-md-3"><label class="form-label" for="f-f">Дата від</label><input id="f-f" class="form-control" type="date" name="from" value="@Model.DateFrom.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="f-t">до</label><input id="f-t" class="form-control" type="date" name="to" value="@Model.DateTo.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="f-n">Мінімум оцінок</label><input id="f-n" class="form-control" type="number" name="minCount" min="1" max="50" value="@Model.MinCount" /></div>
+</form>
+<div id="list"><partial name="_ReportTable" model="Model.Rows" /></div>

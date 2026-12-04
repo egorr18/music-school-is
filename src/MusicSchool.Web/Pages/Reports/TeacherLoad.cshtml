@@ -1,0 +1,19 @@
+@page
+@model MusicSchool.Web.Pages.Reports.TeacherLoadModel
+@{ ViewData["Title"] = "Навантаження викладачів"; }
+<partial name="_ReportHead" model='("4. Навантаження викладачів", "Години на тиждень за розкладом; вартість години = ставка / (години × 4,33 тижня)")' />
+<form class="filters row g-2 align-items-end" method="get" hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" data-autosubmit>
+    <div class="col-12 col-md-5"><label class="form-label" for="f-d">Відділ</label><select id="f-d" class="form-select" name="departmentId" asp-items="Model.Departments"><option value="">Усі</option></select></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="f-o">Сортування</label>
+        <select id="f-o" class="form-select" name="order">
+            <option value="">за годинами (спадання)</option>
+            <option value="name" selected="@(Model.Order == "name")">за ПІБ</option>
+        </select></div>
+</form>
+<div id="list">
+    @if (Model.Rows.Count > 0)
+    {
+        <p class="mb-2">Разом: <strong class="num">@Model.Rows.Sum(r => r.Hours).ToString("0.#") год/тиж</strong> · середнє <strong class="num">@Model.Rows.Average(r => r.Hours).ToString("0.#")</strong> на викладача</p>
+    }
+    <partial name="_ReportTable" model="Model.Rows" />
+</div>

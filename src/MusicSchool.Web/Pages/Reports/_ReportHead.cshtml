@@ -1,0 +1,11 @@
+@model (string Title, string Subtitle)
+@* Заголовок звіту з кнопкою експорту CSV (ті самі фільтри, що й на екрані) *@
+@{
+    var url = QueryUrl.With(ViewContext.HttpContext.Request);
+    var csv = url + (url.Contains('?') ? "&" : "?") + "handler=Csv";
+}
+<nav class="mb-2" aria-label="Навігація"><a asp-page="/Reports/Index" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Усі звіти</a></nav>
+<div class="page-head">
+    <div><h1>@Model.Title</h1><p class="subtitle">@Model.Subtitle</p></div>
+    <a class="btn btn-outline-primary" href="@csv" data-csv-link><i class="bi bi-filetype-csv me-1"></i>Експорт CSV</a>
+</div>

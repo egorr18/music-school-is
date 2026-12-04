@@ -1,0 +1,27 @@
+@page
+@model MusicSchool.Web.Pages.Reports.FinanceModel
+@{ ViewData["Title"] = "Фінансовий звіт"; }
+<partial name="_ReportHead" model='("5. Фінансовий звіт", "Надходження за датою оплати: кількість, сума та середня оплата")' />
+<form class="filters row g-2 align-items-end" method="get" hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" data-autosubmit>
+    <div class="col-6 col-md-3"><label class="form-label" for="f-f">Дата від</label><input id="f-f" class="form-control" type="date" name="from" value="@Model.DateFrom.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="f-t">до</label><input id="f-t" class="form-control" type="date" name="to" value="@Model.DateTo.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="f-m">Спосіб оплати</label>
+        <select id="f-m" class="form-select" name="method"><option value="">Усі</option>
+            @foreach (var m in Domain.PaymentMethods) { <option value="@m" selected="@(Model.Method == m)">@m</option> }
+        </select></div>
+</form>
+<div id="list">
+    @if (Model.Rows.Count > 0)
+    {
+        <div class="row g-3 mb-3">
+            <div class="col-6 col-lg-3"><div class="card-x kpi"><div><div class="kpi-value num">@Model.Rows.Sum(r => r.Total).ToString("N0") ₴</div><div class="kpi-label">надійшло</div></div></div></div>
+            <div class="col-6 col-lg-3"><div class="card-x kpi"><div><div class="kpi-value num">@Model.Rows.Sum(r => r.Count)</div><div class="kpi-label">оплат</div></div></div></div>
+            @foreach (var m in Model.Rows.GroupBy(r => r.Method).OrderByDescending(g => g.Sum(r => r.Total)).Take(2))
+            {
+                <div class="col-6 col-lg-3"><div class="card-x kpi"><div><div class="kpi-value num">@m.Sum(r => r.Total).ToString("N0") ₴</div><div class="kpi-label">@m.Key</div></div></div></div>
+            }
+        </div>
+    }
+    <partial name="_ReportTable" model="Model.Rows" />
+    <partial name="_SqlBlock" model="Model.Sql" />
+</div>

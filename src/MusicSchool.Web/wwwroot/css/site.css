@@ -192,3 +192,11 @@ body { background: var(--bs-body-bg); }
 .week-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
 .day-col { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .8rem; }
 .day-col.is-today { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
+.sql-block summary { cursor: pointer; list-style: none; }
+.sql-block summary::-webkit-details-marker { display: none; }
+.sql-block pre { font-size: .78rem; max-height: 420px; overflow: auto; background: var(--muted-bg); border-radius: 0 0 var(--radius) var(--radius); white-space: pre-wrap; }
+.heat { text-align: center; font-variant-numeric: tabular-nums; border-radius: 8px; }
+.table-x td.heat-1 { --bs-table-bg-type: rgba(79,70,229,.14); }
+.table-x td.heat-2 { --bs-table-bg-type: rgba(79,70,229,.28); }
+.table-x td.heat-3 { --bs-table-bg-type: rgba(79,70,229,.48); color: #fff; }
+.table-x td.heat-4 { --bs-table-bg-type: rgba(79,70,229,.72); color: #fff; }

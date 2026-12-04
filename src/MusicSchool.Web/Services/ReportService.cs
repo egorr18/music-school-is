@@ -111,6 +111,9 @@ public class ReportService(AppDbContext db, PaymentService payments)
 
     // 2. Боржники за місяць із сумою боргу (GROUP BY учень)
     public Task<List<DebtorRow>> DebtorsAsync(DateOnly month, int? departmentId, int? courseId, int? teacherScope) =>
+        DebtorsQuery(month, departmentId, courseId, teacherScope).ToListAsync();
+
+    public IQueryable<DebtorRow> DebtorsQuery(DateOnly month, int? departmentId, int? courseId, int? teacherScope) =>
         payments.UnpaidEnrollments(month).AsNoTracking()
             .Where(e => teacherScope == null || e.TeacherId == teacherScope)
             .Where(e => departmentId == null || e.Teacher!.DepartmentId == departmentId)
@@ -120,7 +123,7 @@ public class ReportService(AppDbContext db, PaymentService payments)
             .Select(g => new { g.Key.FullName, g.Key.ParentPhone, Count = g.Count(), Debt = g.Sum(e => e.MonthlyFee) })
             .OrderByDescending(r => r.Debt).ThenBy(r => r.FullName)
             .Select(r => new DebtorRow(r.FullName, r.ParentPhone, r.Count, r.Debt))
-            .ToListAsync();
+            ;
 
     // 3. Кількість учнів за інструментами та категоріями
     public Task<List<InstrumentStatRow>> StudentsByInstrumentAsync(string? status) =>
@@ -156,6 +159,9 @@ public class ReportService(AppDbContext db, PaymentService payments)
 
     // 5. Фінансовий звіт за період
     public Task<List<FinanceRow>> FinanceAsync(DateOnly from, DateOnly to, string? method) =>
+        FinanceQuery(from, to, method).ToListAsync();
+
+    public IQueryable<FinanceRow> FinanceQuery(DateOnly from, DateOnly to, string? method) =>
         db.Payments.AsNoTracking()
             .Where(p => p.PaymentDate >= from && p.PaymentDate <= to)
             .Where(p => method == null || p.Method == method)
@@ -163,7 +169,7 @@ public class ReportService(AppDbContext db, PaymentService payments)
             .Select(g => new { g.Key.Course, g.Key.Method, N = g.Count(), Total = g.Sum(p => p.Amount), Avg = g.Average(p => p.Amount) })
             .OrderByDescending(r => r.Total)
             .Select(r => new FinanceRow(r.Course, r.Method, r.N, r.Total, r.Avg))
-            .ToListAsync();
+            ;
 
     // 6. Успішність: середня оцінка за викладачами й програмами (HAVING COUNT >= minCount)
     public Task<List<PerformanceRow>> PerformanceAsync(DateTime dateFrom, DateTime dateTo, int minCount, int? teacherScope) =>

@@ -1,0 +1,31 @@
+@page
+@model MusicSchool.Web.Pages.Reports.RoomsModel
+@{
+    ViewData["Title"] = "Завантаженість аудиторій";
+    static string Heat(int p) => p switch { 0 => "heat-0", < 15 => "heat-1", < 30 => "heat-2", < 50 => "heat-3", _ => "heat-4" };
+}
+<partial name="_ReportHead" model='("8. Завантаженість аудиторій", "Частка часу 08:00–20:00, зайнята заняттями, за днями тижня")' />
+@if (Model.Rows.Count == 0)
+{
+    <div class="card-x empty-state"><i class="bi bi-inbox"></i>Немає даних.</div>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="table table-x table-cards">
+            <thead><tr><th>Аудиторія</th>@for (var d = 1; d <= 6; d++) { <th class="text-center">@Domain.DayShort[d]</th> }<th class="text-end">Тиждень</th></tr></thead>
+            <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    int[] days = [r.Mon, r.Tue, r.Wed, r.Thu, r.Fri, r.Sat];
+                    <tr>
+                        <td class="cell-title" data-label="Аудиторія">@r.Room @if (r.HasPiano) { <span class="badge badge-soft badge-done ms-1">фортепіано</span> }</td>
+                        @for (var d = 0; d < 6; d++) { <td class="heat @Heat(days[d])" data-label="@Domain.DayShort[d + 1]">@days[d]%</td> }
+                        <td class="num text-end fw-semibold" data-label="Тиждень">@r.Week%</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="small text-body-secondary mt-2">Чим насиченіший колір, тим більше зайнята аудиторія. Неділя — вихідний.</p>
+}

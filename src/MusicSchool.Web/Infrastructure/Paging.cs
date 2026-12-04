@@ -49,7 +49,8 @@ public static class Csv
         return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
     }
 
-    private static string Format(object? v) => v switch
+    /// <summary>Значення для показу в таблиці та CSV (однакове форматування).</summary>
+    public static string Format(object? v) => v switch
     {
         null => "",
         decimal d => d.ToString("0.##", CultureInfo.GetCultureInfo("uk-UA")),

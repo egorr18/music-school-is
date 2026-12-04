@@ -64,7 +64,7 @@ builder.Services.AddRazorPages(o =>
                                    "/Enrollments", "/Payments", "/Audit" })
         o.Conventions.AuthorizeFolder(folder, "AdminOnly");
     // Викладач лише переглядає учнів, розклад і події; змінювати може адміністратор
-    foreach (var page in new[] { "/Students/Edit", "/Lessons/Edit", "/Events/Edit" })
+    foreach (var page in new[] { "/Students/Edit", "/Lessons/Edit", "/Events/Edit", "/Reports/Finance", "/Reports/TeacherLoad" })
         o.Conventions.AuthorizePage(page, "AdminOnly");
     o.Conventions.AllowAnonymousToPage("/Account/Login");
     o.Conventions.AllowAnonymousToPage("/Account/AccessDenied");

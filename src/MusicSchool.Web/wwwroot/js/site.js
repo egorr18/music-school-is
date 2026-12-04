@@ -95,6 +95,15 @@
     if (b && !window.confirm(b.getAttribute('data-confirm-click'))) e.preventDefault();
   });
 
+  // ---- Експорт CSV з поточними фільтрами (адреса оновлюється htmx через hx-push-url) ----
+  document.body.addEventListener('click', function (e) {
+    var a = e.target.closest('a[data-csv-link]');
+    if (!a) return;
+    var params = new URLSearchParams(location.search);
+    params.set('handler', 'Csv');
+    a.href = location.pathname + '?' + params.toString();
+  });
+
   // ---- Автовідправка фільтрів при зміні select/checkbox ----
   document.body.addEventListener('change', function (e) {
     var f = e.target.form;

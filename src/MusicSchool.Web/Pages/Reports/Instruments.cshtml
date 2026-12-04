@@ -1,0 +1,30 @@
+@page
+@model MusicSchool.Web.Pages.Reports.InstrumentsModel
+@{ ViewData["Title"] = "Учні за інструментами"; }
+<partial name="_ReportHead" model='("3. Учні за інструментами", "Скільки учнів навчається на кожному інструменті та в кожній категорії")' />
+<form class="filters row g-2 align-items-end" method="get" hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" data-autosubmit>
+    <div class="col-12 col-md-4"><label class="form-label" for="f-s">Статус запису</label>
+        <select id="f-s" class="form-select" name="status"><option value="">Усі</option>
+            @foreach (var s in Domain.EnrollmentStatus.All) { <option value="@s" selected="@(Model.Status == s)">@s</option> }
+        </select></div>
+</form>
+<div id="list">
+    <div class="row g-3">
+        <div class="col-12 col-xl-7"><partial name="_ReportTable" model="Model.Rows" /></div>
+        <div class="col-12 col-xl-5">
+            <section class="card-x">
+                <div class="card-x-head"><h2>Учнів за категоріями</h2></div>
+                <div class="card-x-body">
+                    @foreach (var g in Model.Rows.GroupBy(r => r.Category).OrderByDescending(g => g.Sum(r => r.Students)))
+                    {
+                        var n = g.Sum(r => r.Students);
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between small"><span class="fw-semibold">@g.Key</span><span class="num">@n</span></div>
+                            <div class="bar" role="img" aria-label="@g.Key: @n"><span data-width="@(100 * n / Math.Max(1, Model.Rows.GroupBy(r => r.Category).Max(x => x.Sum(r => r.Students))))"></span></div>
+                        </div>
+                    }
+                </div>
+            </section>
+        </div>
+    </div>
+</div>

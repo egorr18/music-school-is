@@ -1,0 +1,20 @@
+@page
+@model MusicSchool.Web.Pages.Reports.DebtorsModel
+@{ ViewData["Title"] = "Боржники"; }
+<partial name="_ReportHead" model='("2. Боржники за місяць", "Учні, у яких за місяць немає оплати хоча б за одним активним записом")' />
+<form class="filters row g-2 align-items-end" method="get" hx-get="@Request.Path" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" data-autosubmit>
+    <div class="col-12 col-md-3"><label class="form-label" for="f-m">Місяць</label><input id="f-m" class="form-control" type="month" name="month" value="@Model.SelectedMonth.ToString("yyyy-MM")" /></div>
+    @if (User.IsAdmin())
+    {
+        <div class="col-6 col-md-4"><label class="form-label" for="f-d">Відділ</label><select id="f-d" class="form-select" name="departmentId" asp-items="Model.Departments"><option value="">Усі</option></select></div>
+    }
+    <div class="col-6 col-md-5"><label class="form-label" for="f-c">Програма</label><select id="f-c" class="form-select" name="courseId" asp-items="Model.Courses"><option value="">Усі</option></select></div>
+</form>
+<div id="list">
+    @if (Model.Rows.Count > 0)
+    {
+        <p class="mb-2">Боржників: <strong>@Model.Rows.Count</strong> · загальний борг <strong class="num">@Model.Rows.Sum(r => r.Debt).ToString("N0") ₴</strong> за @Model.SelectedMonth.ToString("MMMM yyyy")</p>
+    }
+    <partial name="_ReportTable" model="Model.Rows" />
+    <partial name="_SqlBlock" model="Model.Sql" />
+</div>
