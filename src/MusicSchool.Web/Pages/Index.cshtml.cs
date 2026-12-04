@@ -1,19 +1,12 @@
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
+using MusicSchool.Web.Infrastructure;
+using MusicSchool.Web.Services;
 
 namespace MusicSchool.Web.Pages;
 
-public class IndexModel : PageModel
+/// <summary>Дашборд: ключові показники, графіки, заняття на сьогодні, найближчі події.</summary>
+public class IndexModel(ReportService reports) : AppPageModel
 {
-    private readonly ILogger<IndexModel> _logger;
+    public ReportService.DashboardData Data { get; private set; } = null!;
 
-    public IndexModel(ILogger<IndexModel> logger)
-    {
-        _logger = logger;
-    }
-
-    public void OnGet()
-    {
-
-    }
+    public async Task OnGetAsync() => Data = await reports.DashboardAsync(TeacherScope);
 }

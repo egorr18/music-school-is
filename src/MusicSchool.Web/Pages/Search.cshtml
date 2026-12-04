@@ -1,0 +1,12 @@
+@page
+@model SearchModel
+@{ ViewData["Title"] = "Пошук"; }
+<div class="page-head"><div><h1>Пошук</h1><p class="subtitle">Результати за запитом «@Model.Q»</p></div></div>
+@if (Model.Hits.Count == 0)
+{
+    <div class="card-x empty-state"><i class="bi bi-search"></i>Нічого не знайдено. Введіть щонайменше 2 символи.</div>
+}
+else
+{
+    <div class="card-x"><partial name="_SearchSuggest" model="Model" /></div>
+}

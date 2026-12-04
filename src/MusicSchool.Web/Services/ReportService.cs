@@ -115,9 +115,11 @@ public class ReportService(AppDbContext db, PaymentService payments)
             .Where(e => teacherScope == null || e.TeacherId == teacherScope)
             .Where(e => departmentId == null || e.Teacher!.DepartmentId == departmentId)
             .Where(e => courseId == null || e.CourseId == courseId)
-            .GroupBy(e => new { e.StudentId, e.Student!.FullName, e.Student.ParentPhone })
-            .Select(g => new DebtorRow(g.Key.FullName, g.Key.ParentPhone, g.Count(), g.Sum(e => e.Course!.MonthlyFee)))
-            .OrderByDescending(r => r.Debt).ThenBy(r => r.Student)
+            .Select(e => new { e.StudentId, e.Student!.FullName, e.Student.ParentPhone, e.Course!.MonthlyFee })
+            .GroupBy(e => new { e.StudentId, e.FullName, e.ParentPhone })
+            .Select(g => new { g.Key.FullName, g.Key.ParentPhone, Count = g.Count(), Debt = g.Sum(e => e.MonthlyFee) })
+            .OrderByDescending(r => r.Debt).ThenBy(r => r.FullName)
+            .Select(r => new DebtorRow(r.FullName, r.ParentPhone, r.Count, r.Debt))
             .ToListAsync();
 
     // 3. Кількість учнів за інструментами та категоріями
@@ -125,8 +127,9 @@ public class ReportService(AppDbContext db, PaymentService payments)
         db.Enrollments.AsNoTracking()
             .Where(e => status == null || e.Status == status)
             .GroupBy(e => new { e.Course!.Instrument!.Category, e.Course.Instrument.Name })
-            .Select(g => new InstrumentStatRow(g.Key.Category, g.Key.Name, g.Select(e => e.StudentId).Distinct().Count(), g.Count()))
+            .Select(g => new { g.Key.Category, g.Key.Name, Students = g.Select(e => e.StudentId).Distinct().Count(), N = g.Count() })
             .OrderBy(r => r.Category).ThenByDescending(r => r.Students)
+            .Select(r => new InstrumentStatRow(r.Category, r.Name, r.Students, r.N))
             .ToListAsync();
 
     // 4. Навантаження викладачів: години на тиждень і вартість години
@@ -157,8 +160,9 @@ public class ReportService(AppDbContext db, PaymentService payments)
             .Where(p => p.PaymentDate >= from && p.PaymentDate <= to)
             .Where(p => method == null || p.Method == method)
             .GroupBy(p => new { Course = p.Enrollment!.Course!.Name, p.Method })
-            .Select(g => new FinanceRow(g.Key.Course, g.Key.Method, g.Count(), g.Sum(p => p.Amount), g.Average(p => p.Amount)))
+            .Select(g => new { g.Key.Course, g.Key.Method, N = g.Count(), Total = g.Sum(p => p.Amount), Avg = g.Average(p => p.Amount) })
             .OrderByDescending(r => r.Total)
+            .Select(r => new FinanceRow(r.Course, r.Method, r.N, r.Total, r.Avg))
             .ToListAsync();
 
     // 6. Успішність: середня оцінка за викладачами й програмами (HAVING COUNT >= minCount)

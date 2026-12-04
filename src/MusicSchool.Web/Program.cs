@@ -71,6 +71,21 @@ builder.Services.AddRazorPages(o =>
     o.Conventions.AllowAnonymousToPage("/Error");
     o.Conventions.AllowAnonymousToPage("/Status");
     o.Conventions.AllowAnonymousToPage("/Offline");
+}).AddMvcOptions(o =>
+{
+    // Українські повідомлення про помилки введення (замість стандартних англійських)
+    var m = o.ModelBindingMessageProvider;
+    m.SetValueMustBeANumberAccessor(f => $"Поле «{f}» має бути числом.");
+    m.SetValueMustNotBeNullAccessor(v => "Поле обов'язкове.");
+    m.SetAttemptedValueIsInvalidAccessor((v, f) => $"Значення «{v}» недопустиме для поля «{f}».");
+    m.SetValueIsInvalidAccessor(v => $"Значення «{v}» недопустиме.");
+    m.SetMissingBindRequiredValueAccessor(f => $"Не вказано значення поля «{f}».");
+    m.SetUnknownValueIsInvalidAccessor(f => $"Недопустиме значення поля «{f}».");
+    m.SetNonPropertyAttemptedValueIsInvalidAccessor(v => $"Значення «{v}» недопустиме.");
+    m.SetNonPropertyUnknownValueIsInvalidAccessor(() => "Недопустиме значення.");
+    m.SetNonPropertyValueMustBeANumberAccessor(() => "Значення має бути числом.");
+    m.SetMissingKeyOrValueAccessor(() => "Значення обов'язкове.");
+    m.SetMissingRequestBodyRequiredValueAccessor(() => "Порожній запит.");
 });
 
 // CSRF: htmx передає токен у заголовку з цим ім'ям

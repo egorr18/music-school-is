@@ -1,4 +1,114 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
+﻿// Клієнтська логіка застосунку. Жодних inline-скриптів: усе тут, щоб працювала сувора CSP.
+(function () {
+  'use strict';
 
-// Write your JavaScript code.
+  // ---- CSRF-токен для всіх запитів htmx ----
+  var csrf = document.querySelector('meta[name="csrf-token"]');
+  document.body.addEventListener('htmx:configRequest', function (e) {
+    if (csrf) e.detail.headers['RequestVerificationToken'] = csrf.content;
+  });
+
+  // ---- Темна / світла тема ----
+  var toggle = document.getElementById('theme-toggle');
+  function syncIcon() {
+    if (!toggle) return;
+    var dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+    toggle.innerHTML = dark ? '<i class="bi bi-sun"></i>' : '<i class="bi bi-moon-stars"></i>';
+  }
+  if (toggle) {
+    syncIcon();
+    toggle.addEventListener('click', function () {
+      var next = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-bs-theme', next);
+      try { localStorage.setItem('theme', next); } catch (e) { }
+      syncIcon();
+      document.dispatchEvent(new CustomEvent('themechange'));
+    });
+  }
+
+  // ---- Toast-повідомлення ----
+  function showToasts(root) {
+    (root || document).querySelectorAll('.toast[data-autoshow]').forEach(function (el) {
+      el.removeAttribute('data-autoshow');
+      bootstrap.Toast.getOrCreateInstance(el, { delay: 4500 }).show();
+    });
+  }
+  window.appToast = function (text, kind) {
+    var box = document.getElementById('toasts');
+    if (!box) return;
+    var el = document.createElement('div');
+    el.className = 'toast align-items-center border-0 text-bg-' + (kind || 'success');
+    el.setAttribute('role', 'status');
+    el.innerHTML = '<div class="d-flex"><div class="toast-body"></div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Закрити"></button></div>';
+    el.querySelector('.toast-body').textContent = text;
+    box.appendChild(el);
+    bootstrap.Toast.getOrCreateInstance(el, { delay: 4500 }).show();
+  };
+
+  // ---- Модальне підтвердження видалення ----
+  var modalEl = document.getElementById('deleteModal');
+  if (modalEl) {
+    modalEl.addEventListener('hidden.bs.modal', function () {
+      document.getElementById('deleteModalBody').innerHTML =
+        '<div class="modal-body text-center py-5"><div class="spinner-border" role="status"><span class="visually-hidden">Завантаження…</span></div></div>';
+    });
+  }
+  document.body.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-delete-url]');
+    if (!btn) return;
+    e.preventDefault();
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    htmx.ajax('GET', btn.getAttribute('data-delete-url'), { target: '#deleteModalBody', swap: 'innerHTML' });
+  });
+
+  // ---- Рядки таблиць-посилання (клік по рядку відкриває картку) ----
+  document.body.addEventListener('click', function (e) {
+    var row = e.target.closest('tr[data-href]');
+    if (!row || e.target.closest('a,button,input,select,label,form')) return;
+    window.location.href = row.getAttribute('data-href');
+  });
+
+  // ---- Ширина смуг прогресу задається через data-атрибут (без inline-style через CSP) ----
+  function applyBars(root) {
+    (root || document).querySelectorAll('[data-width]').forEach(function (el) {
+      el.style.width = Math.min(100, Math.max(0, parseFloat(el.getAttribute('data-width')) || 0)) + '%';
+    });
+  }
+
+  // ---- Підтвердження для форм із data-confirm ----
+  document.body.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (f.hasAttribute('data-confirm') && !window.confirm(f.getAttribute('data-confirm'))) e.preventDefault();
+  });
+
+  // ---- Автовідправка фільтрів при зміні select/checkbox ----
+  document.body.addEventListener('change', function (e) {
+    var f = e.target.form;
+    if (f && f.hasAttribute('data-autosubmit') && e.target.matches('select, input[type=checkbox], input[type=date], input[type=number]')) {
+      htmx.trigger(f, 'submit');
+    }
+  });
+
+  // ---- Закриття підказок пошуку ----
+  document.addEventListener('click', function (e) {
+    var box = document.getElementById('search-suggest');
+    if (box && !e.target.closest('.global-search')) box.innerHTML = '';
+  });
+
+  function init(root) { showToasts(root); applyBars(root); }
+  document.addEventListener('DOMContentLoaded', function () { init(document); });
+  document.body.addEventListener('htmx:afterSwap', function (e) { init(e.detail.target); });
+  document.body.addEventListener('htmx:responseError', function () {
+    window.appToast('Помилка сервера. Спробуйте ще раз.', 'danger');
+  });
+
+  // ---- Повідомлення від сервера через заголовок HX-Trigger: {"toast": {...}} ----
+  document.body.addEventListener('toast', function (e) {
+    if (e.detail) window.appToast(e.detail.text, e.detail.kind);
+  });
+
+  // ---- PWA: реєстрація service worker ----
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () { }); });
+  }
+})();

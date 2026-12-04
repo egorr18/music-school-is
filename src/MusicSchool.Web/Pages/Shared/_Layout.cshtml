@@ -1,51 +1,142 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@using Microsoft.AspNetCore.Antiforgery
+@inject IAntiforgery Antiforgery
+@{
+    var page = ViewContext.RouteData.Values["page"]?.ToString() ?? "";
+    var isAdmin = User.IsAdmin();
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var displayName = User.FindFirst("display_name")?.Value ?? User.Identity?.Name;
+    string Active(string prefix) => page.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+    var token = Antiforgery.GetAndStoreTokens(Context).RequestToken;
+    var toast = TempData["Toast"] as string;
+    var toastKind = TempData["ToastKind"] as string ?? "success";
+}
+<!DOCTYPE html>
+<html lang="uk" data-bs-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - MusicSchool.Web</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <meta name="description" content="Інформаційна система музичної школи: учні, викладачі, розклад, оплати та звіти." />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="csrf-token" content="@token" />
+    <meta name="htmx-config" content='{"includeIndicatorStyles":false,"historyCacheSize":0}' />
+    <title>@(ViewData["Title"] is string t ? t + " · " : "")Музична школа</title>
+    <link rel="manifest" href="~/manifest.webmanifest" />
+    <link rel="icon" href="~/icons/icon-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="~/icons/icon-192.png" />
+    <script src="~/js/theme.js" asp-append-version="true"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/MusicSchool.Web.styles.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container">
-                <a class="navbar-brand" asp-area="" asp-page="/Index">MusicSchool.Web</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Privacy">Privacy</a>
-                        </li>
-                    </ul>
-                </div>
-            </div>
+<body class="@(signedIn ? "app" : "auth")">
+<a class="visually-hidden-focusable skip-link" href="#main">Перейти до вмісту</a>
+
+@if (signedIn)
+{
+    <!-- Бокове меню (ПК) / виїзне меню (телефон) -->
+    <aside class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="sidebar" aria-label="Головне меню">
+        <div class="sidebar-brand">
+            <a asp-page="/Index" class="brand"><i class="bi bi-music-note-beamed"></i><span>Музична школа</span></a>
+            <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Закрити меню"></button>
+        </div>
+        <nav class="sidebar-nav">
+            <a class="nav-link @(page == "/Index" ? "active" : "")" asp-page="/Index"><i class="bi bi-speedometer2"></i>Огляд</a>
+            <div class="nav-section">Навчання</div>
+            <a class="nav-link @Active("/Students")" asp-page="/Students/Index"><i class="bi bi-people"></i>Учні</a>
+            <a class="nav-link @Active("/Lessons")" asp-page="/Lessons/Index"><i class="bi bi-calendar-week"></i>Розклад</a>
+            <a class="nav-link @Active("/Events")" asp-page="/Events/Index"><i class="bi bi-trophy"></i>Концерти й іспити</a>
+            @if (isAdmin)
+            {
+                <a class="nav-link @Active("/Enrollments")" asp-page="/Enrollments/Index"><i class="bi bi-journal-check"></i>Записи на програми</a>
+                <a class="nav-link @Active("/Payments")" asp-page="/Payments/Index"><i class="bi bi-cash-coin"></i>Оплати</a>
+                <div class="nav-section">Довідники</div>
+                <a class="nav-link @Active("/Teachers")" asp-page="/Teachers/Index"><i class="bi bi-person-badge"></i>Викладачі</a>
+                <a class="nav-link @Active("/Courses")" asp-page="/Courses/Index"><i class="bi bi-collection"></i>Програми</a>
+                <a class="nav-link @Active("/Instruments")" asp-page="/Instruments/Index"><i class="bi bi-music-note-list"></i>Інструменти</a>
+                <a class="nav-link @Active("/Departments")" asp-page="/Departments/Index"><i class="bi bi-diagram-3"></i>Відділи</a>
+                <a class="nav-link @Active("/Classrooms")" asp-page="/Classrooms/Index"><i class="bi bi-door-open"></i>Аудиторії</a>
+            }
+            <div class="nav-section">Аналітика</div>
+            <a class="nav-link @Active("/Reports")" asp-page="/Reports/Index"><i class="bi bi-bar-chart-line"></i>Звіти</a>
+            @if (isAdmin)
+            {
+                <a class="nav-link @Active("/Audit")" asp-page="/Audit/Index"><i class="bi bi-clock-history"></i>Журнал змін</a>
+            }
         </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
+        <div class="sidebar-foot">
+            <div class="user-chip">
+                <span class="avatar" aria-hidden="true">@(displayName?.FirstOrDefault())</span>
+                <span class="user-meta">
+                    <span class="user-name">@displayName</span>
+                    <span class="user-role">@(isAdmin ? "Адміністратор" : "Викладач")</span>
+                </span>
+            </div>
+            <form method="post" asp-page="/Account/Logout">
+                <button class="btn btn-sm btn-outline-secondary w-100 mt-2" type="submit"><i class="bi bi-box-arrow-right me-1"></i>Вийти</button>
+            </form>
+        </div>
+    </aside>
+
+    <div class="main-wrap">
+        <header class="topbar">
+            <button class="btn btn-icon d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Відкрити меню">
+                <i class="bi bi-list"></i>
+            </button>
+            <form class="global-search" asp-page="/Search" method="get" role="search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <label for="gq" class="visually-hidden">Пошук учнів і викладачів</label>
+                <input id="gq" name="q" type="search" class="form-control" placeholder="Пошук учня або викладача…" autocomplete="off"
+                       hx-get="/Search?handler=Suggest" hx-trigger="input changed delay:250ms, search" hx-target="#search-suggest" hx-swap="innerHTML" />
+                <div id="search-suggest" class="search-suggest" aria-live="polite"></div>
+            </form>
+            <button class="btn btn-icon" type="button" id="theme-toggle" aria-label="Перемкнути темну тему" title="Темна / світла тема">
+                <i class="bi bi-moon-stars"></i>
+            </button>
+        </header>
+
+        <main id="main" class="content" tabindex="-1">
             @RenderBody()
         </main>
     </div>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - MusicSchool.Web - <a asp-area="" asp-page="/Privacy">Privacy</a>
+    <!-- Нижня навігація (телефон) -->
+    <nav class="bottom-nav d-lg-none" aria-label="Швидка навігація">
+        <a class="@(page == "/Index" ? "active" : "")" asp-page="/Index"><i class="bi bi-speedometer2"></i><span>Огляд</span></a>
+        <a class="@Active("/Students")" asp-page="/Students/Index"><i class="bi bi-people"></i><span>Учні</span></a>
+        <a class="@Active("/Lessons")" asp-page="/Lessons/Index"><i class="bi bi-calendar-week"></i><span>Розклад</span></a>
+        <a class="@Active("/Reports")" asp-page="/Reports/Index"><i class="bi bi-bar-chart-line"></i><span>Звіти</span></a>
+        <button type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar"><i class="bi bi-grid"></i><span>Меню</span></button>
+    </nav>
+
+    <!-- Модальне вікно підтвердження видалення (вміст підвантажує htmx) -->
+    <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" id="deleteModalBody">
+                <div class="modal-body text-center py-5"><div class="spinner-border" role="status"><span class="visually-hidden">Завантаження…</span></div></div>
+            </div>
         </div>
-    </footer>
+    </div>
+}
+else
+{
+    <main id="main" class="auth-main">@RenderBody()</main>
+}
 
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+<div class="toast-container position-fixed top-0 end-0 p-3" id="toasts" aria-live="polite" aria-atomic="true">
+    @if (!string.IsNullOrEmpty(toast))
+    {
+        <div class="toast align-items-center text-bg-@toastKind border-0" role="status" data-autoshow="true">
+            <div class="d-flex">
+                <div class="toast-body"><i class="bi @(toastKind == "success" ? "bi-check-circle" : "bi-exclamation-triangle") me-2"></i>@toast</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Закрити"></button>
+            </div>
+        </div>
+    }
+</div>
 
-    @await RenderSectionAsync("Scripts", required: false)
+<script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="~/lib/htmx/htmx.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

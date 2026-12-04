@@ -1,0 +1,18 @@
+@model MusicSchool.Web.Pages.SearchModel
+@if (!string.IsNullOrWhiteSpace(Model.Q) && Model.Q.Trim().Length >= 2)
+{
+    <div class="list-group shadow-sm">
+        @if (Model.Hits.Count == 0)
+        {
+            <div class="list-group-item text-body-secondary">Нічого не знайдено</div>
+        }
+        @foreach (var h in Model.Hits)
+        {
+            <a class="list-group-item list-group-item-action d-flex gap-2 align-items-center" href="@h.Url">
+                <i class="bi @h.Icon text-primary"></i>
+                <span class="flex-grow-1"><span class="fw-semibold">@h.Title</span><br /><span class="small text-body-secondary">@h.Subtitle</span></span>
+                <span class="badge text-bg-light">@h.Kind</span>
+            </a>
+        }
+    </div>
+}

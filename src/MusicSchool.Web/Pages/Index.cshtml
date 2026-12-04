@@ -1,10 +1,110 @@
-﻿@page
+@page
 @model IndexModel
 @{
-    ViewData["Title"] = "Home page";
+    ViewData["Title"] = "Огляд";
+    var d = Model.Data;
+    var delta = d.IncomeLastMonth == 0 ? 0 : Math.Round((d.IncomeThisMonth - d.IncomeLastMonth) / d.IncomeLastMonth * 100);
+    var hour = DateTime.Now.Hour;
+    var greet = hour < 12 ? "Доброго ранку" : hour < 18 ? "Доброго дня" : "Доброго вечора";
+    var name = (User.FindFirst("display_name")?.Value ?? "").Split(' ').Skip(1).FirstOrDefault() ?? "";
 }
-
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="page-head">
+    <div>
+        <h1>@greet@(string.IsNullOrEmpty(name) ? "" : ", " + name)!</h1>
+        <p class="subtitle">@DateTime.Today.ToString("dddd, d MMMM yyyy") · @(User.IsAdmin() ? "уся школа" : "ваші учні та заняття")</p>
+    </div>
+    @if (User.IsAdmin())
+    {
+        <div class="d-flex gap-2">
+            <a asp-page="/Students/Edit" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Новий учень</a>
+            <a asp-page="/Payments/Edit" class="btn btn-outline-primary"><i class="bi bi-cash me-1"></i>Оплата</a>
+        </div>
+    }
 </div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3">
+        <div class="card-x kpi"><span class="kpi-icon tone-indigo"><i class="bi bi-people"></i></span>
+            <div><div class="kpi-value">@d.ActiveStudents</div><div class="kpi-label">учнів навчається</div><div class="kpi-delta text-body-secondary">усього в базі @d.Students</div></div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card-x kpi"><span class="kpi-icon tone-green"><i class="bi bi-cash-stack"></i></span>
+            <div><div class="kpi-value">@d.IncomeThisMonth.ToString("N0") ₴</div><div class="kpi-label">оплачено за @DateTime.Today.ToString("MMMM")</div>
+                <div class="kpi-delta @(delta >= 0 ? "text-success" : "text-body-secondary")">@(delta >= 0 ? "▲" : "▼") @Math.Abs(delta)% до минулого місяця</div></div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <a class="card-x kpi text-decoration-none text-reset" asp-page="/Reports/Debtors"><span class="kpi-icon tone-rose"><i class="bi bi-exclamation-diamond"></i></span>
+            <div><div class="kpi-value">@d.Debtors</div><div class="kpi-label">боржників цього місяця</div><div class="kpi-delta text-body-secondary">на суму @d.DebtTotal.ToString("N0") ₴</div></div></a>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card-x kpi"><span class="kpi-icon tone-amber"><i class="bi bi-person-badge"></i></span>
+            <div><div class="kpi-value">@d.Teachers</div><div class="kpi-label">викладачів</div><div class="kpi-delta text-body-secondary">@d.TodayLessons.Count занять ще сьогодні</div></div></div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-8">
+        <div class="card-x h-100">
+            <div class="card-x-head"><h2>Надходження за 6 місяців</h2><a asp-page="/Reports/Finance" class="small">Фінансовий звіт →</a></div>
+            <div class="card-x-body"><div class="chart-box"><canvas id="incomeChart" aria-label="Графік надходжень за місяцями" role="img"
+                data-labels="@string.Join("|", d.Income.Select(i => i.Month))" data-values="@string.Join("|", d.Income.Select(i => i.Sum.ToString(System.Globalization.CultureInfo.InvariantCulture)))"></canvas></div></div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card-x h-100">
+            <div class="card-x-head"><h2>Учні за категоріями</h2></div>
+            <div class="card-x-body"><div class="chart-box"><canvas id="categoryChart" aria-label="Діаграма учнів за категоріями інструментів" role="img"
+                data-labels="@string.Join("|", d.ByCategory.Select(i => i.Name))" data-values="@string.Join("|", d.ByCategory.Select(i => i.Count))"></canvas></div></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card-x h-100">
+            <div class="card-x-head"><h2><i class="bi bi-clock me-1"></i>Заняття сьогодні</h2><a asp-page="/Lessons/Index" class="small">Увесь розклад →</a></div>
+            @if (d.TodayLessons.Count == 0)
+            {
+                <div class="empty-state"><i class="bi bi-cup-hot"></i>На сьогодні занять більше немає</div>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var l in d.TodayLessons)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center gap-2 bg-transparent">
+                            <div><div class="fw-semibold">@l.Student</div><div class="small text-body-secondary">@l.Course · викл. @ScheduleService.ShortName(l.Teacher)</div></div>
+                            <div class="text-end"><div class="fw-bold">@l.Start.ToString("HH:mm")–@l.End.ToString("HH:mm")</div><div class="small text-body-secondary">ауд. @l.Room</div></div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card-x h-100">
+            <div class="card-x-head"><h2><i class="bi bi-trophy me-1"></i>Найближчі події</h2><a asp-page="/Events/Index" class="small">Усі →</a></div>
+            @if (d.UpcomingEvents.Count == 0)
+            {
+                <div class="empty-state"><i class="bi bi-calendar2-x"></i>Подій не заплановано</div>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var e in d.UpcomingEvents)
+                    {
+                        <a asp-page="/Events/Details" asp-route-id="@e.Id" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center bg-transparent">
+                            <div><div class="fw-semibold">@e.Title</div><div class="small text-body-secondary">@e.Type · @e.Participants учасників</div></div>
+                            <span class="badge text-bg-primary">@e.Date.ToString("dd.MM HH:mm")</span>
+                        </a>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.min.js"></script>
+    <script src="~/js/dashboard.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,31 @@
+@page
+@model MusicSchool.Web.Pages.Account.LoginModel
+@{ ViewData["Title"] = "Вхід"; }
+<div class="card-x auth-card shadow-sm">
+    <div class="text-center mb-4">
+        <div class="brand justify-content-center mb-3"><i class="bi bi-music-note-beamed"></i></div>
+        <h1 class="h4 fw-bold mb-1">Музична школа</h1>
+        <p class="text-body-secondary mb-0">Інформаційна система. Увійдіть, щоб продовжити.</p>
+    </div>
+    <form method="post" novalidate>
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+        <input type="hidden" asp-for="ReturnUrl" />
+        <div class="mb-3">
+            <label asp-for="Input.Email" class="form-label"></label>
+            <input asp-for="Input.Email" class="form-control" autocomplete="username" autofocus />
+            <span asp-validation-for="Input.Email" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Input.Password" class="form-label"></label>
+            <input asp-for="Input.Password" class="form-control" autocomplete="current-password" />
+            <span asp-validation-for="Input.Password" class="text-danger"></span>
+        </div>
+        <div class="form-check mb-3">
+            <input asp-for="Input.RememberMe" class="form-check-input" />
+            <label asp-for="Input.RememberMe" class="form-check-label"></label>
+        </div>
+        <button type="submit" class="btn btn-primary w-100"><i class="bi bi-box-arrow-in-right me-1"></i>Увійти</button>
+    </form>
+    <p class="text-body-secondary small text-center mt-4 mb-0"><i class="bi bi-shield-lock me-1"></i>Після 5 невдалих спроб вхід блокується на 5 хвилин</p>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

@@ -1,0 +1,27 @@
+@model (int Page, int Pages, int Total, int PageSize)
+@{
+    var from = Model.Total == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
+    var to = Math.Min(Model.Total, Model.Page * Model.PageSize);
+}
+<div class="pager">
+    <span class="info">Показано @from–@to з @Model.Total</span>
+    @if (Model.Pages > 1)
+    {
+        <nav aria-label="Сторінки">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                    <a class="page-link" href="@QueryUrl.With(Context.Request, ("p", (Model.Page - 1).ToString()))" aria-label="Попередня">&laquo;</a>
+                </li>
+                @for (var i = Math.Max(1, Model.Page - 2); i <= Math.Min(Model.Pages, Model.Page + 2); i++)
+                {
+                    <li class="page-item @(i == Model.Page ? "active" : "")" aria-current="@(i == Model.Page ? "page" : null)">
+                        <a class="page-link" href="@QueryUrl.With(Context.Request, ("p", i.ToString()))">@i</a>
+                    </li>
+                }
+                <li class="page-item @(Model.Page >= Model.Pages ? "disabled" : "")">
+                    <a class="page-link" href="@QueryUrl.With(Context.Request, ("p", (Model.Page + 1).ToString()))" aria-label="Наступна">&raquo;</a>
+                </li>
+            </ul>
+        </nav>
+    }
+</div>

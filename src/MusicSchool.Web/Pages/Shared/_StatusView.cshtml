@@ -1,0 +1,9 @@
+@model (int Code, string Title, string Text)
+<div class="d-flex align-items-center justify-content-center py-5">
+    <div class="card-x text-center p-4 p-md-5 auth-card">
+        <div class="display-4 fw-bold text-primary mb-2">@(Model.Code > 0 ? Model.Code : "⚡")</div>
+        <h1 class="h4 fw-bold">@Model.Title</h1>
+        <p class="text-body-secondary">@Model.Text</p>
+        <a href="/" class="btn btn-primary mt-2"><i class="bi bi-house me-1"></i>На головну</a>
+    </div>
+</div>
