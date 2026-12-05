@@ -42,7 +42,7 @@ jobs:
       - name: SQL-скрипти на чистому сервері (schema → seed → queries)
         run: |
           for f in schema seed queries; do
-            dotnet run --no-build -c Release --project src/MusicSchool.Web -- --run-sql db/$f.sql --server "$SQL_SERVER"
+            dotnet run --no-build -c Release --project src/MusicSchool.Web -- --run-sql "$GITHUB_WORKSPACE/db/$f.sql" --server "$SQL_SERVER"
           done
       - name: Docker image builds
         run: docker build -t music-school-is .
