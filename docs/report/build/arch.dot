@@ -1,0 +1,14 @@
+digraph A {
+  graph [rankdir=TB, nodesep=0.35, ranksep=0.35, fontname="Helvetica", dpi=220, pad=0.2];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, color="#334155", fillcolor="#eef2ff", width=6.2];
+  edge [color="#475569", arrowsize=0.7];
+  b [label="Браузер (ПК або телефон): Bootstrap 5, htmx, Chart.js, PWA", fillcolor="#e0f2fe"];
+  m [label="ASP.NET Core 8: HTTPS, заголовки безпеки (CSP), rate limiting, автентифікація й авторизація (Identity, ролі)"];
+  p [label="Razor Pages (Pages/*): обробники OnGet / OnPost, валідація форм, AppPageModel (TeacherScope, SaveFormAsync)"];
+  s [label="Сервіси бізнес-логіки: ScheduleService, PaymentService, EventRules, ReportService, DeleteImpactService"];
+  d [label="EF Core 8: AppDbContext, Fluent API (Data/Configurations), міграції, журнал змін (AuditLog)"];
+  q [label="MS SQL Server: 12 таблиць предметної області й журналу, PK / FK / UNIQUE / CHECK / DEFAULT, індекси", fillcolor="#dcfce7"];
+  b -> m [label="  HTTP-запит / htmx-фрагмент", fontsize=9, fontname="Helvetica"];
+  m -> p -> s -> d;
+  d -> q [label="  параметризований SQL (LINQ → T-SQL)", fontsize=9, fontname="Helvetica"];
+}
