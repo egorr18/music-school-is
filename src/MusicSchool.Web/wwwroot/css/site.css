@@ -147,8 +147,6 @@ body { background: var(--bs-body-bg); }
 [data-bs-theme="dark"] .conflict-ok { color: #6ee7b7; }
 
 /* ----- Розклад-сітка ----- */
-.week-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .75rem; }
-@media (max-width: 991.98px) { .week-grid { grid-template-columns: 1fr; } }
 .day-col h3 { font-size: .9rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--bs-secondary-color); margin: 0 0 .5rem; }
 .lesson-card { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--brand); border-radius: 10px; padding: .55rem .7rem; margin-bottom: .5rem; font-size: .86rem; }
 .lesson-card .time { font-weight: 700; }
@@ -189,9 +187,48 @@ body { background: var(--bs-body-bg); }
 .dl-grid dd { margin: 0; }
 .btn-icon.btn-sm { width: 36px; height: 36px; font-size: 1rem; border-radius: 10px; }
 .table-x td.num, .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.week-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
-.day-col { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .8rem; }
-.day-col.is-today { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
+/* Тиждень: на широкому екрані всі дні в один ряд (за браком місця — горизонтальна прокрутка, а не перенесення);
+   на телефоні — один день і перемикач днів */
+/* Кількість колонок задає клас days-N (CSP забороняє inline-стилі) */
+.week-grid { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: .75rem; overflow-x: auto; padding-bottom: .25rem; }
+.week-grid.days-1 { grid-template-columns: minmax(150px, 420px); }
+.week-grid.days-7 { grid-template-columns: repeat(7, minmax(150px, 1fr)); }
+.day-col { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .8rem; min-width: 0; }
+.day-col.is-today { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; background: color-mix(in srgb, var(--brand) 5%, var(--surface)); }
+.day-col .lesson-card { font-size: .82rem; }
+.lesson-card > div:first-child { flex-wrap: wrap; row-gap: 0; }
+.lesson-card > div:first-child > span { white-space: nowrap; }
+.day-tabs { display: none; }
+@media (max-width: 767.98px) {
+  .day-tabs { display: flex; gap: .35rem; overflow-x: auto; margin-bottom: .75rem; padding-bottom: .15rem; }
+  .day-tabs button { flex: 1 0 auto; min-width: 48px; min-height: 44px; border: 1px solid var(--border); background: var(--surface); border-radius: 10px; font-weight: 600; color: var(--bs-body-color); position: relative; }
+  .day-tabs button[aria-selected="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .day-tabs button.is-today:not([aria-selected="true"])::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--brand); }
+  .day-tabs .count { font-weight: 400; font-size: .75rem; opacity: .8; margin-left: .2rem; }
+  .week-grid { grid-template-columns: 1fr; overflow: visible; }
+  .week-grid.has-tabs .day-col:not(.is-active) { display: none; }
+}
+
+/* Найближче заняття (головна викладача) */
+.next-lesson { border-left: 4px solid var(--brand); }
+.next-lesson-body { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 2rem; padding: 1.1rem 1.25rem; }
+.next-when { display: flex; flex-direction: column; }
+.next-label { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--bs-secondary-color); }
+.next-time { font-size: 1.8rem; font-weight: 700; line-height: 1.15; }
+.next-who { flex: 1; min-width: 180px; }
+.next-student { font-size: 1.15rem; font-weight: 700; text-decoration: none; }
+.next-room { font-weight: 600; white-space: nowrap; }
+
+/* KPI на телефоні: менша іконка над числом, щоб сума з ₴ трималася в одному рядку */
+.kpi-value { white-space: nowrap; }
+@media (max-width: 575.98px) {
+  .kpi { flex-direction: column; align-items: flex-start; gap: .45rem; padding: .85rem .9rem; }
+  .kpi-icon { width: 34px; height: 34px; border-radius: 10px; font-size: 1rem; }
+  .kpi-value { font-size: clamp(1rem, 5.2vw, 1.3rem); }
+  .kpi-label { font-size: .82rem; line-height: 1.25; }
+  .kpi-delta { font-size: .74rem; line-height: 1.25; margin-top: .1rem; }
+  .next-time { font-size: 1.5rem; }
+}
 .sql-block summary { cursor: pointer; list-style: none; }
 .sql-block summary::-webkit-details-marker { display: none; }
 .sql-block pre { font-size: .78rem; max-height: 420px; overflow: auto; background: var(--muted-bg); border-radius: 0 0 var(--radius) var(--radius); white-space: pre-wrap; }

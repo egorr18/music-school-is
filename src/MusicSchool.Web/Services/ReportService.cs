@@ -279,9 +279,33 @@ public class ReportService(AppDbContext db, PaymentService payments)
     // ---------- Дашборд ----------
     public record DashboardData(int Students, int ActiveStudents, int Teachers, decimal IncomeThisMonth, decimal IncomeLastMonth,
         int Debtors, decimal DebtTotal, List<(string Month, decimal Sum)> Income, List<(string Name, int Count)> ByCategory,
-        List<ScheduleRow> TodayLessons, List<(int Id, string Title, string Type, DateTime Date, int Participants)> UpcomingEvents);
+        List<DashLesson> TodayLessons, int TodayLessonsLeft, List<(int Id, string Title, string Type, DateTime Date, int Participants)> UpcomingEvents,
+        byte Today, byte? NextDay, List<DashLesson> NextDayLessons, int WeekLessons)
+    {
+        /// <summary>Найближче заняття: перше, що ще не закінчилося сьогодні, або перше в наступний день із заняттями.</summary>
+        public DashLesson? Next => TodayLessons.FirstOrDefault() ?? NextDayLessons.FirstOrDefault();
+    }
 
-    public async Task<DashboardData> DashboardAsync(int? teacherScope)
+    public record DashLesson(int StudentId, string Student, string Course, string Teacher, string Room, byte Day, TimeOnly Start, TimeOnly End);
+
+    /// <summary>Скільки занять показувати у списку на головній (лічильник рахує всі).</summary>
+    public const int DashboardLessonsShown = 6;
+
+    public static byte DayOf(DateTime d) => (byte)(d.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)d.DayOfWeek);
+
+    private static async Task<List<DashLesson>> DashLessonsAsync(IQueryable<Lesson> q) =>
+        (await q.OrderBy(l => l.StartTime).ThenBy(l => l.Classroom!.Number)
+            .Select(l => new
+            {
+                l.Enrollment!.StudentId, Student = l.Enrollment.Student!.FullName, Course = l.Enrollment.Course!.Name,
+                Teacher = l.Enrollment.Teacher!.FullName, Room = l.Classroom!.Number, l.Day, l.StartTime, l.DurationMin
+            })
+            .ToListAsync())
+        .Select(r => new DashLesson(r.StudentId, r.Student, r.Course, r.Teacher ?? "—", r.Room, r.Day, r.StartTime, r.StartTime.AddMinutes(r.DurationMin)))
+        .ToList();
+
+    /// <param name="now">Поточний момент (для тестів); за замовчуванням — DateTime.Now.</param>
+    public async Task<DashboardData> DashboardAsync(int? teacherScope, DateTime? now = null)
     {
         var month = PaymentService.CurrentMonth;
         const string activeS = Domain.EnrollmentStatus.Active, pausedS = Domain.EnrollmentStatus.Paused;
@@ -308,18 +332,44 @@ public class ReportService(AppDbContext db, PaymentService payments)
                 .Select(m => (m.ToString("MMM yy"), byMonth.FirstOrDefault(x => x.Key == m)?.Sum ?? 0)).ToList();
         }
 
-        var byCat = (await StudentsByInstrumentAsync(Domain.EnrollmentStatus.Active))
-            .GroupBy(r => r.Category).Select(g => (g.Key, g.Sum(r => r.Students))).OrderByDescending(x => x.Item2).ToList();
+        // Аналітика всієї школи — лише адміністратору; викладачу головна показує його власний розклад
+        var byCat = teacherScope is null
+            ? (await StudentsByInstrumentAsync(Domain.EnrollmentStatus.Active))
+                .GroupBy(r => r.Category).Select(g => (g.Key, g.Sum(r => r.Students))).OrderByDescending(x => x.Item2).ToList()
+            : [];
 
-        var dow = (int)DateTime.Today.DayOfWeek; if (dow == 0) dow = 7;
-        var todayLessons = (await ScheduleAsync(null, null, dow, teacherScope))
-            .Where(l => l.End >= TimeOnly.FromDateTime(DateTime.Now)).Take(6).ToList();
+        var moment = now ?? DateTime.Now;
+        var dow = DayOf(moment);
+        var time = TimeOnly.FromDateTime(moment);
+        var lessons = db.Lessons.AsNoTracking().Where(l => teacherScope == null || l.Enrollment!.TeacherId == teacherScope);
+        // Лічильник рахує всі заняття, що ще не закінчилися; список обмежено найближчими
+        var remaining = (await DashLessonsAsync(lessons.Where(l => l.Day == dow))).Where(l => l.End > time).ToList();
+
+        // Викладач: якщо сьогодні занять більше немає — показуємо наступний день, у який вони є
+        byte? nextDay = null;
+        List<DashLesson> nextDayLessons = [];
+        var weekLessons = 0;
+        if (teacherScope is not null)
+        {
+            weekLessons = await lessons.CountAsync();
+            if (remaining.Count == 0 && weekLessons > 0)
+            {
+                var days = await lessons.Select(l => l.Day).Distinct().ToListAsync();
+                for (var k = 1; k <= 7 && nextDay is null; k++)
+                {
+                    var d = (byte)((dow - 1 + k) % 7 + 1);
+                    if (days.Contains(d)) nextDay = d;
+                }
+                nextDayLessons = await DashLessonsAsync(lessons.Where(l => l.Day == nextDay));
+            }
+        }
 
         var events = await db.Events.AsNoTracking().Where(e => e.EventDate >= DateTime.Today)
             .OrderBy(e => e.EventDate).Take(4)
             .Select(e => new { e.Id, e.Title, e.Type, e.EventDate, N = e.Participants.Count }).ToListAsync();
 
         return new DashboardData(students, active, teachers, incThis, incLast, debtors.Count, debtors.Sum(d => d.Debt), income, byCat,
-            todayLessons, events.Select(e => (e.Id, e.Title, e.Type, e.EventDate, e.N)).ToList());
+            remaining.Take(DashboardLessonsShown).ToList(), remaining.Count, events.Select(e => (e.Id, e.Title, e.Type, e.EventDate, e.N)).ToList(),
+            dow, nextDay, nextDayLessons.Take(DashboardLessonsShown).ToList(), weekLessons);
     }
 }

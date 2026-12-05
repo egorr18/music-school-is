@@ -45,7 +45,7 @@
 | СКБД | Microsoft SQL Server (Azure SQL Edge у Docker) |
 | Автентифікація | ASP.NET Core Identity, ролі Admin / Teacher |
 | Інтерфейс | Bootstrap 5, Bootstrap Icons, htmx, Chart.js (усе локально, без CDN) |
-| Тести | xUnit: 21 модульний тест бізнес-правил (EF Core InMemory) + 17 інтеграційних на SQL Server |
+| Тести | xUnit: 26 модульних тестів бізнес-правил і головної (EF Core InMemory) + 17 інтеграційних на SQL Server |
 | CI / розгортання | GitHub Actions, Docker, Docker Compose |
 
 ## Безпека

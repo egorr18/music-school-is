@@ -167,6 +167,31 @@
     window.appToast('Помилка сервера. Спробуйте ще раз.', 'danger');
   });
 
+  // ---- Тижневий розклад на телефоні: перемикач днів (делегування — працює й після htmx-заміни) ----
+  function selectDay(btn) {
+    var tabs = btn.closest('.day-tabs');
+    var grid = tabs.parentElement.querySelector('.week-grid');
+    tabs.querySelectorAll('[data-day-tab]').forEach(function (b) {
+      var on = b === btn;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+    grid.querySelectorAll('.day-col').forEach(function (c) {
+      c.classList.toggle('is-active', c.id === 'day-' + btn.getAttribute('data-day-tab'));
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-day-tab]');
+    if (btn) selectDay(btn);
+  });
+  document.addEventListener('keydown', function (e) {
+    var btn = e.target.closest && e.target.closest('[data-day-tab]');
+    if (!btn || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+    var all = Array.prototype.slice.call(btn.parentElement.querySelectorAll('[data-day-tab]'));
+    var next = all[(all.indexOf(btn) + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
+    next.focus(); selectDay(next); e.preventDefault();
+  });
+
   // ---- Повідомлення від сервера через заголовок HX-Trigger: {"toast": {...}} ----
   document.body.addEventListener('toast', function (e) {
     if (e.detail) window.appToast(e.detail.text, e.detail.kind);

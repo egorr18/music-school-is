@@ -3,17 +3,29 @@
 @{
     ViewData["Title"] = "Огляд";
     var d = Model.Data;
+    var admin = User.IsAdmin();
     var delta = d.IncomeLastMonth == 0 ? 0 : Math.Round((d.IncomeThisMonth - d.IncomeLastMonth) / d.IncomeLastMonth * 100);
     var hour = DateTime.Now.Hour;
     var greet = hour < 12 ? "Доброго ранку" : hour < 18 ? "Доброго дня" : "Доброго вечора";
     var name = (User.FindFirst("display_name")?.Value ?? "").Split(' ').Skip(1).FirstOrDefault() ?? "";
+    var now = TimeOnly.FromDateTime(DateTime.Now);
+    var next = d.Next;
+    var showNextDay = d.TodayLessons.Count == 0 && d.NextDay is not null;
+    var listed = showNextDay ? d.NextDayLessons : d.TodayLessons;
+    var listedTotal = showNextDay ? d.NextDayLessons.Count : d.TodayLessonsLeft;
+}
+@functions {
+    // 1 заняття, 2–4 заняття, 5+ занять (11–14 — занять)
+    static string Lessons(int n) => n % 10 is >= 1 and <= 4 && n % 100 is < 11 or > 14 ? "заняття" : "занять";
+    string DayLabel(byte day) => day == Model.Data.Today ? "Сьогодні"
+        : day == Model.Data.Today % 7 + 1 ? "Завтра" : Domain.DayNames[day];
 }
 <div class="page-head">
     <div>
         <h1>@greet@(string.IsNullOrEmpty(name) ? "" : ", " + name)!</h1>
-        <p class="subtitle">@DateTime.Today.ToString("dddd, d MMMM yyyy") · @(User.IsAdmin() ? "уся школа" : "ваші учні та заняття")</p>
+        <p class="subtitle">@DateTime.Today.ToString("dddd, d MMMM yyyy") · @(admin ? "уся школа" : "ваші учні та заняття")</p>
     </div>
-    @if (User.IsAdmin())
+    @if (admin)
     {
         <div class="d-flex gap-2">
             <a asp-page="/Students/Edit" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Новий учень</a>
@@ -22,65 +34,114 @@
     }
 </div>
 
-<div class="row g-3 mb-3">
-    <div class="col-6 col-xl-3">
-        <div class="card-x kpi"><span class="kpi-icon tone-indigo"><i class="bi bi-people"></i></span>
-            <div><div class="kpi-value">@d.ActiveStudents</div><div class="kpi-label">учнів навчається</div><div class="kpi-delta text-body-secondary">усього в базі @d.Students</div></div></div>
-    </div>
-    @if (User.IsAdmin())
-    {
-    <div class="col-6 col-xl-3">
-        <div class="card-x kpi"><span class="kpi-icon tone-green"><i class="bi bi-cash-stack"></i></span>
-            <div><div class="kpi-value">@d.IncomeThisMonth.ToString("N0") ₴</div><div class="kpi-label">оплачено за @DateTime.Today.ToString("MMMM")</div>
-                <div class="kpi-delta @(delta >= 0 ? "text-success" : "text-body-secondary")">@(delta >= 0 ? "▲" : "▼") @Math.Abs(delta)% до минулого місяця</div></div></div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <a class="card-x kpi text-decoration-none text-reset" asp-page="/Reports/Debtors"><span class="kpi-icon tone-rose"><i class="bi bi-exclamation-diamond"></i></span>
-            <div><div class="kpi-value">@d.Debtors</div><div class="kpi-label">боржників цього місяця</div><div class="kpi-delta text-body-secondary">на суму @d.DebtTotal.ToString("N0") ₴</div></div></a>
-    </div>
-    }
-    <div class="col-6 col-xl-3">
-        <div class="card-x kpi"><span class="kpi-icon tone-amber"><i class="bi bi-person-badge"></i></span>
-            <div><div class="kpi-value">@d.Teachers</div><div class="kpi-label">викладачів</div><div class="kpi-delta text-body-secondary">@d.TodayLessons.Count занять ще сьогодні</div></div></div>
-    </div>
-</div>
+@if (!admin)
+{
+    @* Кабінет викладача: першим — найближче заняття *@
+    <section class="card-x next-lesson mb-3" aria-labelledby="next-h">
+        @if (next is null)
+        {
+            <div class="empty-state py-4"><i class="bi bi-calendar-x"></i><span id="next-h">У вашому розкладі поки немає занять</span></div>
+        }
+        else
+        {
+            var live = next.Day == d.Today && next.Start <= now && next.End > now;
+            <div class="next-lesson-body">
+                <div class="next-when">
+                    <span id="next-h" class="next-label">@(live ? "Зараз іде заняття" : "Найближче заняття") · @DayLabel(next.Day)</span>
+                    <span class="next-time num">@next.Start.ToString("HH:mm")–@next.End.ToString("HH:mm")</span>
+                </div>
+                <div class="next-who">
+                    <a asp-page="/Students/Details" asp-route-id="@next.StudentId" class="next-student">@next.Student</a>
+                    <div class="text-body-secondary">@next.Course</div>
+                </div>
+                <div class="next-room"><i class="bi bi-door-open me-1" aria-hidden="true"></i>ауд. @next.Room</div>
+            </div>
+        }
+    </section>
+}
 
 <div class="row g-3 mb-3">
-    @if (User.IsAdmin())
+    @if (admin)
     {
-    <div class="col-lg-8">
-        <div class="card-x h-100">
-            <div class="card-x-head"><h2>Надходження за 6 місяців</h2><a asp-page="/Reports/Finance" class="small">Фінансовий звіт →</a></div>
-            <div class="card-x-body"><div class="chart-box"><canvas id="incomeChart" aria-label="Графік надходжень за місяцями" role="img"
-                data-labels="@string.Join("|", d.Income.Select(i => i.Month))" data-values="@string.Join("|", d.Income.Select(i => i.Sum.ToString(System.Globalization.CultureInfo.InvariantCulture)))"></canvas></div></div>
+        <div class="col-6 col-xl-3">
+            <div class="card-x kpi"><span class="kpi-icon tone-indigo" aria-hidden="true"><i class="bi bi-people"></i></span>
+                <div><div class="kpi-value">@d.ActiveStudents</div><div class="kpi-label">Активні учні</div><div class="kpi-delta text-body-secondary">усього в базі @d.Students</div></div></div>
         </div>
-    </div>
+        <div class="col-6 col-xl-3">
+            <div class="card-x kpi"><span class="kpi-icon tone-green" aria-hidden="true"><i class="bi bi-cash-stack"></i></span>
+                <div><div class="kpi-value num">@d.IncomeThisMonth.ToString("N0")&nbsp;₴</div><div class="kpi-label">Оплати за місяць</div>
+                    <div class="kpi-delta @(delta >= 0 ? "text-success" : "text-body-secondary")">@(delta >= 0 ? "▲" : "▼") @Math.Abs(delta)% до минулого</div></div></div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <a class="card-x kpi text-decoration-none text-reset" asp-page="/Reports/Debtors"><span class="kpi-icon tone-rose" aria-hidden="true"><i class="bi bi-exclamation-diamond"></i></span>
+                <div><div class="kpi-value">@d.Debtors</div><div class="kpi-label">Боржники</div><div class="kpi-delta text-body-secondary num">на @d.DebtTotal.ToString("N0")&nbsp;₴</div></div></a>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="card-x kpi"><span class="kpi-icon tone-amber" aria-hidden="true"><i class="bi bi-person-badge"></i></span>
+                <div><div class="kpi-value">@d.Teachers</div><div class="kpi-label">Викладачі</div><div class="kpi-delta text-body-secondary">ще @d.TodayLessonsLeft @Lessons(d.TodayLessonsLeft) сьогодні</div></div></div>
+        </div>
     }
-    <div class="@(User.IsAdmin() ? "col-lg-4" : "col-12")">
-        <div class="card-x h-100">
-            <div class="card-x-head"><h2>Учні за категоріями</h2></div>
-            <div class="card-x-body"><div class="chart-box"><canvas id="categoryChart" aria-label="Діаграма учнів за категоріями інструментів" role="img"
-                data-labels="@string.Join("|", d.ByCategory.Select(i => i.Name))" data-values="@string.Join("|", d.ByCategory.Select(i => i.Count))"></canvas></div></div>
+    else
+    {
+        <div class="col-4">
+            <div class="card-x kpi"><span class="kpi-icon tone-indigo" aria-hidden="true"><i class="bi bi-people"></i></span>
+                <div><div class="kpi-value">@d.Students</div><div class="kpi-label">Мої учні</div></div></div>
+        </div>
+        <div class="col-4">
+            <div class="card-x kpi"><span class="kpi-icon tone-green" aria-hidden="true"><i class="bi bi-clock"></i></span>
+                <div><div class="kpi-value">@d.TodayLessonsLeft</div><div class="kpi-label">Ще сьогодні</div></div></div>
+        </div>
+        <div class="col-4">
+            <div class="card-x kpi"><span class="kpi-icon tone-amber" aria-hidden="true"><i class="bi bi-calendar-week"></i></span>
+                <div><div class="kpi-value">@d.WeekLessons</div><div class="kpi-label">На тиждень</div></div></div>
+        </div>
+    }
+</div>
+
+@if (admin)
+{
+    <div class="row g-3 mb-3">
+        <div class="col-lg-8">
+            <div class="card-x h-100">
+                <div class="card-x-head"><h2>Надходження за 6 місяців</h2><a asp-page="/Reports/Finance" class="small">Фінансовий звіт →</a></div>
+                <div class="card-x-body"><div class="chart-box"><canvas id="incomeChart" aria-label="Графік надходжень за місяцями" role="img"
+                    data-labels="@string.Join("|", d.Income.Select(i => i.Month))" data-values="@string.Join("|", d.Income.Select(i => i.Sum.ToString(System.Globalization.CultureInfo.InvariantCulture)))"></canvas></div></div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card-x h-100">
+                <div class="card-x-head"><h2>Учні за категоріями</h2></div>
+                <div class="card-x-body"><div class="chart-box"><canvas id="categoryChart" aria-label="Діаграма учнів за категоріями інструментів" role="img"
+                    data-labels="@string.Join("|", d.ByCategory.Select(i => i.Name))" data-values="@string.Join("|", d.ByCategory.Select(i => i.Count))"></canvas></div></div>
+            </div>
         </div>
     </div>
-</div>
+}
 
 <div class="row g-3">
     <div class="col-lg-7">
         <div class="card-x h-100">
-            <div class="card-x-head"><h2><i class="bi bi-clock me-1"></i>Заняття сьогодні</h2><a asp-page="/Lessons/Index" class="small">Увесь розклад →</a></div>
-            @if (d.TodayLessons.Count == 0)
+            <div class="card-x-head">
+                <h2><i class="bi bi-clock me-1"></i>@(showNextDay ? $"Заняття: {DayLabel(d.NextDay!.Value).ToLower()}" : "Заняття сьогодні")</h2>
+                <a asp-page="/Lessons/Index" class="small">Увесь розклад →</a>
+            </div>
+            @if (listed.Count == 0)
             {
                 <div class="empty-state"><i class="bi bi-cup-hot"></i>На сьогодні занять більше немає</div>
             }
             else
             {
+                <p class="small text-body-secondary px-3 pt-2 mb-0">
+                    @if (showNextDay) { <text>Сьогодні занять більше немає. @listedTotal @Lessons(listedTotal) у цей день:</text> }
+                    else { <text>Залишилося @listedTotal @Lessons(listedTotal)@(listedTotal > listed.Count ? $", найближчі {listed.Count}:" : ":")</text> }
+                </p>
                 <ul class="list-group list-group-flush">
-                    @foreach (var l in d.TodayLessons)
+                    @foreach (var l in listed)
                     {
                         <li class="list-group-item d-flex justify-content-between align-items-center gap-2 bg-transparent">
-                            <div><div class="fw-semibold">@l.Student</div><div class="small text-body-secondary">@l.Course · викл. @ScheduleService.ShortName(l.Teacher)</div></div>
-                            <div class="text-end"><div class="fw-bold">@l.Start.ToString("HH:mm")–@l.End.ToString("HH:mm")</div><div class="small text-body-secondary">ауд. @l.Room</div></div>
+                            <div><a asp-page="/Students/Details" asp-route-id="@l.StudentId" class="fw-semibold text-decoration-none">@l.Student</a>
+                                <div class="small text-body-secondary">@l.Course@(admin ? " · викл. " + ScheduleService.ShortName(l.Teacher) : "")</div></div>
+                            <div class="text-end"><div class="fw-bold num">@l.Start.ToString("HH:mm")–@l.End.ToString("HH:mm")</div><div class="small text-body-secondary">ауд. @l.Room</div></div>
                         </li>
                     }
                 </ul>
@@ -111,6 +172,9 @@
 </div>
 
 @section Scripts {
-    <script src="~/lib/chartjs/chart.umd.min.js"></script>
-    <script src="~/js/dashboard.js" asp-append-version="true"></script>
+    @if (admin)
+    {
+        <script src="~/lib/chartjs/chart.umd.min.js"></script>
+        <script src="~/js/dashboard.js" asp-append-version="true"></script>
+    }
 }

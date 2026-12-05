@@ -52,12 +52,27 @@
         }
         else
         {
+            var shown = days.Where(d => Model.Day == null || d == Model.Day).ToList();
+            var tabs = shown.Count > 1;
+            // На телефоні відкривається сьогоднішній день (у неділю чи день без колонки — найближчий наступний)
+            var active = shown.FirstOrDefault(d => d >= today, shown[0]);
             <p class="text-body-secondary small mb-2">Занять: @Model.Week.Count · навантаження @((Model.Week.Sum(r => r.Duration) / 60.0).ToString("0.#")) год/тиж</p>
-            <div class="week-grid">
-                @foreach (var d in days.Where(d => Model.Day == null || d == Model.Day))
+            @if (tabs)
+            {
+                <div class="day-tabs" role="tablist" aria-label="День тижня">
+                    @foreach (var d in shown)
+                    {
+                        var n = Model.Week.Count(r => r.Day == d);
+                        <button type="button" role="tab" id="tab-@d" aria-controls="day-@d" aria-selected="@(d == active ? "true" : "false")" tabindex="@(d == active ? 0 : -1)" class="@(d == today ? "is-today" : "")"
+                                data-day-tab="@d" title="@Domain.DayNames[d]@(d == today ? " (сьогодні)" : "")">@Domain.DayShort[d]<span class="count">@n</span></button>
+                    }
+                </div>
+            }
+            <div class="week-grid days-@(shown.Count == 1 ? 1 : shown.Count == 7 ? 7 : 6) @(tabs ? "has-tabs" : "")">
+                @foreach (var d in shown)
                 {
                     var items = Model.Week.Where(r => r.Day == d).ToList();
-                    <section class="day-col @(d == today ? "is-today" : "")" aria-label="@Domain.DayNames[d]">
+                    <section id="day-@d" class="day-col @(d == today ? "is-today" : "") @(d == active ? "is-active" : "")" aria-label="@Domain.DayNames[d]" role="@(tabs ? "tabpanel" : null)" aria-labelledby="@(tabs ? $"tab-{d}" : null)">
                         <h3>@Domain.DayNames[d] @if (d == today) { <span class="badge text-bg-primary ms-1">сьогодні</span> }</h3>
                         @if (items.Count == 0) { <p class="small text-body-secondary">Занять немає</p> }
                         @foreach (var l in items)
