@@ -8,7 +8,7 @@ using MusicSchool.Web.Services;
 
 namespace MusicSchool.Web.Pages.Reports;
 
-/// <summary>Запит 2. Боржники за місяць із сумою боргу (бізнес-правило 9).</summary>
+/// <summary>Запит 2. Боржники за місяць із сумою боргу (бізнес-правило 9). Лише для адміністратора (фінанси й телефони батьків).</summary>
 public class DebtorsModel(AppDbContext db, ReportService reports) : ReportPageModel<DebtorRow>
 {
     [BindProperty(SupportsGet = true)] public string? Month { get; set; }
@@ -21,7 +21,7 @@ public class DebtorsModel(AppDbContext db, ReportService reports) : ReportPageMo
 
     protected override Task<List<DebtorRow>> LoadAsync()
     {
-        var q = reports.DebtorsQuery(SelectedMonth, DepartmentId, CourseId, TeacherScope);
+        var q = reports.DebtorsQuery(SelectedMonth, DepartmentId, CourseId, null);
         Sql = q.ToQueryString();
         return q.ToListAsync();
     }

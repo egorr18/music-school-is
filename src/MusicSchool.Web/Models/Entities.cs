@@ -201,6 +201,7 @@ public class Enrollment
 
     public List<Lesson> Lessons { get; set; } = [];
     public List<Payment> Payments { get; set; } = [];
+    public List<EventParticipant> Participations { get; set; } = [];
 }
 
 /// <summary>Заняття в тижневому розкладі.</summary>
@@ -299,6 +300,16 @@ public class EventParticipant
     [Range(1, int.MaxValue, ErrorMessage = "Оберіть учня")]
     public int StudentId { get; set; }
     public Student? Student { get; set; }
+
+    /// <summary>
+    /// Навчальний запис (програма + викладач), за яким учень виступає. Визначає, хто з викладачів
+    /// може виставити оцінку і до якої програми вона належить у звіті успішності.
+    /// Складений FK (EnrollmentId, StudentId) гарантує на рівні БД, що запис належить саме цьому учню.
+    /// NULL — стара участь без програми, потребує ручної звірки адміністратором.
+    /// </summary>
+    [Display(Name = "Програма")]
+    public int? EnrollmentId { get; set; }
+    public Enrollment? Enrollment { get; set; }
 
     [Display(Name = "Твір")]
     [StringLength(150)]

@@ -14,6 +14,8 @@ public static class Domain
         public const string Finished = "завершив";
         public const string Paused = "призупинено";
         public static readonly string[] All = [Active, Finished, Paused];
+        /// <summary>Чинні записи: викладач має доступ до учня лише за такими записами.</summary>
+        public static bool IsCurrent(string status) => status is Active or Paused;
     }
 
     public static readonly string[] PaymentMethods = ["готівка", "картка", "переказ"];

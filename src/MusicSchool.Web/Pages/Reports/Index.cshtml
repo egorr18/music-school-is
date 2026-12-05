@@ -5,7 +5,7 @@
     var tiles = new List<(string Page, string Icon, string Title, string Text, bool AdminOnly)>
     {
         ("/Reports/Schedule", "bi-calendar-week", "1. Розклад на тиждень", "Заняття викладача або аудиторії за днями (JOIN п’яти таблиць).", false),
-        ("/Reports/Debtors", "bi-exclamation-diamond", "2. Боржники за місяць", "Учні без оплати за активними записами та сума боргу (NOT EXISTS, GROUP BY).", false),
+        ("/Reports/Debtors", "bi-exclamation-diamond", "2. Боржники за місяць", "Учні без оплати за активними записами та сума боргу (NOT EXISTS, GROUP BY).", true),
         ("/Reports/Instruments", "bi-music-note-list", "3. Учні за інструментами", "Кількість учнів і записів за категоріями та інструментами (COUNT DISTINCT).", false),
         ("/Reports/TeacherLoad", "bi-person-workspace", "4. Навантаження викладачів", "Годин на тиждень, кількість учнів і вартість години (SUM, LEFT JOIN).", true),
         ("/Reports/Finance", "bi-cash-stack", "5. Фінансовий звіт", "Надходження за період за програмами й способами оплати (SUM, AVG).", true),

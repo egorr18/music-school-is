@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using MusicSchool.Web.Data;
 using MusicSchool.Web.Infrastructure;
 using MusicSchool.Web.Models;
+using MusicSchool.Web.Services;
 
 namespace MusicSchool.Web.Pages.Enrollments;
 
@@ -11,7 +12,7 @@ namespace MusicSchool.Web.Pages.Enrollments;
 /// Запис учня на програму. Бізнес-правило 4: один учень не може бути записаний на ту саму програму двічі
 /// (UNIQUE у БД + дружнє повідомлення з DbErrorTranslator).
 /// </summary>
-public class EditModel(AppDbContext db) : AppPageModel
+public class EditModel(AppDbContext db, ScheduleService schedule) : AppPageModel
 {
     public Enrollment Input { get; set; } = new();
     public SelectList Students { get; private set; } = null!;
@@ -34,8 +35,24 @@ public class EditModel(AppDbContext db) : AppPageModel
 
     public async Task<IActionResult> OnPostAsync(int? id)
     {
-        var (e, ok) = await SaveFormAsync<Enrollment>(db, id, null, RulesAsync,
-            x => x.StudentId, x => x.CourseId, x => x.TeacherId, x => x.StartDate, x => x.Status);
+        // Учня в наявному записі змінити не можна: на пару (Id, StudentId) посилаються участі в подіях,
+        // а оплати й оцінки належать саме цьому учню. Для іншого учня створюється новий запис.
+        Enrollment? e = null; var ok = false;
+        var locked = await schedule.InScheduleLockAsync(async () =>
+        {
+            (e, ok) = id is null or 0
+                ? await SaveFormAsync<Enrollment>(db, id, null, RulesAsync,
+                    x => x.StudentId, x => x.CourseId, x => x.TeacherId, x => x.StartDate, x => x.Status)
+                : await SaveFormAsync<Enrollment>(db, id, null, RulesAsync,
+                    x => x.CourseId, x => x.TeacherId, x => x.StartDate, x => x.Status);
+            return ok;
+        });
+        if (!locked)
+        {
+            ModelState.AddModelError(string.Empty, "Розклад зараз змінює інший користувач. Спробуйте ще раз за кілька секунд.");
+            await LoadAsync();
+            return Page();
+        }
         if (e is null) return NotFound();
         if (!ok) { Input = e; await LoadAsync(); return Page(); }
         Toast(id is null ? "Учня записано на програму" : "Зміни збережено");
@@ -49,6 +66,8 @@ public class EditModel(AppDbContext db) : AppPageModel
         var student = await db.Students.AsNoTracking().FirstOrDefaultAsync(s => s.Id == e.StudentId);
         if (student is not null && e.StartDate < student.EnrollmentDate)
             problems.Add($"Дата початку не може бути раніше вступу учня до школи ({student.EnrollmentDate:dd.MM.yyyy}).");
+        // Новий викладач/програма/статус не повинні створити конфлікти із уже запланованими заняттями запису
+        problems.AddRange(await schedule.CheckEnrollmentChangeAsync(e));
         return problems;
     }
 

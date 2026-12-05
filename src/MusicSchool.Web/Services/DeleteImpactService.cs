@@ -5,7 +5,7 @@ namespace MusicSchool.Web.Services;
 
 /// <summary>
 /// Перед видаленням показує, що станеться з пов'язаними даними: що видалиться каскадно (ON DELETE CASCADE),
-/// що залишиться без зв'язку (SET NULL), а що заблокує видалення (RESTRICT).
+/// що залишиться без зв'язку (SET NULL), а що заблокує видалення (RESTRICT / NO ACTION: оплати й оцінки зберігаються).
 /// </summary>
 public class DeleteImpactService(AppDbContext db)
 {
@@ -22,8 +22,12 @@ public class DeleteImpactService(AppDbContext db)
                     x.FullName, E = x.Enrollments.Count, L = x.Enrollments.SelectMany(e => e.Lessons).Count(),
                     P = x.Enrollments.SelectMany(e => e.Payments).Count(), Ev = x.Participations.Count
                 }).FirstOrDefaultAsync();
-                return s is null ? null : new($"Учень «{s.FullName}»",
-                    Effects(("записів на програми", s.E), ("занять у розкладі", s.L), ("оплат", s.P), ("участей у подіях", s.Ev)), null);
+                if (s is null) return null;
+                // Оплати й участь у подіях — історичні факти: FK з NO ACTION не дасть їх видалити
+                var blocker = s.P > 0 || s.Ev > 0
+                    ? $"Видалення неможливе: учень має історію ({s.P} оплат, {s.Ev} участей у подіях). Щоб прибрати його з активних, змініть статус записів на «завершив»."
+                    : null;
+                return new($"Учень «{s.FullName}»", blocker is null ? Effects(("записів на програми", s.E), ("занять у розкладі", s.L)) : [], blocker);
             }
             case "teacher":
             {
@@ -59,9 +63,13 @@ public class DeleteImpactService(AppDbContext db)
             {
                 var e = await db.Enrollments.Where(x => x.Id == id).Select(x => new
                 {
-                    S = x.Student!.FullName, C = x.Course!.Name, L = x.Lessons.Count, P = x.Payments.Count
+                    S = x.Student!.FullName, C = x.Course!.Name, L = x.Lessons.Count, P = x.Payments.Count, Ev = x.Participations.Count
                 }).FirstOrDefaultAsync();
-                return e is null ? null : new($"Запис «{e.S} — {e.C}»", Effects(("занять у розкладі", e.L), ("оплат", e.P)), null);
+                if (e is null) return null;
+                var blocker = e.P > 0 || e.Ev > 0
+                    ? $"Видалення неможливе: за записом є {e.P} оплат і {e.Ev} участей у подіях. Змініть статус запису на «завершив»."
+                    : null;
+                return new($"Запис «{e.S} — {e.C}»", blocker is null ? Effects(("занять у розкладі", e.L)) : [], blocker);
             }
             case "lesson":
             {

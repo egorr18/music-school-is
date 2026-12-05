@@ -125,6 +125,9 @@ public class EnrollmentConfig : IEntityTypeConfiguration<Enrollment>
         b.Property(x => x.Status).HasMaxLength(15).IsRequired().HasDefaultValue(Domain.EnrollmentStatus.Active);
         // Бізнес-правило 4: учень не може бути записаний на одну програму двічі
         b.HasIndex(x => new { x.StudentId, x.CourseId }).IsUnique().HasDatabaseName("UQ_Enrollments_Student_Course");
+        // Альтернативний ключ (Id, StudentId): на нього посилається складений FK з EventParticipants,
+        // щоб участь у події можна було прив'язати лише до запису того самого учня
+        b.HasAlternateKey(x => new { x.Id, x.StudentId }).HasName("UQ_Enrollments_Id_Student");
 
         b.HasOne(x => x.Student).WithMany(s => s.Enrollments).HasForeignKey(x => x.StudentId)
             .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_Enrollments_Students");
@@ -180,8 +183,9 @@ public class PaymentConfig : IEntityTypeConfiguration<Payment>
         b.HasIndex(x => new { x.EnrollmentId, x.PeriodMonth }).IsUnique().HasDatabaseName("UQ_Payments_Enrollment_Month");
         b.HasIndex(x => x.PeriodMonth).HasDatabaseName("IX_Payments_PeriodMonth");
 
+        // Оплата — фінансовий факт: запис (а отже й учня) з оплатами видалити не можна (NO ACTION)
         b.HasOne(x => x.Enrollment).WithMany(e => e.Payments).HasForeignKey(x => x.EnrollmentId)
-            .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_Payments_Enrollments");
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_Payments_Enrollments");
     }
 }
 
@@ -210,8 +214,14 @@ public class EventParticipantConfig : IEntityTypeConfiguration<EventParticipant>
         b.HasIndex(x => new { x.EventId, x.StudentId }).IsUnique().HasDatabaseName("UQ_EventParticipants_Event_Student");
         b.HasOne(x => x.Event).WithMany(e => e.Participants).HasForeignKey(x => x.EventId)
             .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_EventParticipants_Events");
+        // Участь і оцінка — навчальний факт: учня з історією виступів видалити не можна (NO ACTION)
         b.HasOne(x => x.Student).WithMany(s => s.Participations).HasForeignKey(x => x.StudentId)
-            .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_EventParticipants_Students");
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_EventParticipants_Students");
+        // Складений FK: запис має належати тому самому учню; запис з участю видалити не можна
+        b.HasOne(x => x.Enrollment).WithMany(e => e.Participations)
+            .HasForeignKey(x => new { x.EnrollmentId, x.StudentId }).HasPrincipalKey(e => new { e.Id, e.StudentId })
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_EventParticipants_Enrollments");
     }
 }
 

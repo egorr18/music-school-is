@@ -8,8 +8,10 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: ${SA_PASSWORD:?Задайте SA_PASSWORD у файлі .env}
+    # Порт SQL Server доступний лише з цього комп'ютера (для SSMS), не з мережі.
+    # Для робочого сервера: прибрати публікацію порту й підключати застосунок окремим користувачем БД з мінімальними правами.
     ports:
-      - "1433:1433"
+      - "127.0.0.1:1433:1433"
     volumes:
       - mssql-data:/var/opt/mssql
     restart: unless-stopped

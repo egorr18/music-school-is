@@ -403,6 +403,9 @@ namespace MusicSchool.Web.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasAlternateKey("Id", "StudentId")
+                        .HasName("UQ_Enrollments_Id_Student");
+
                     b.HasIndex("CourseId");
 
                     b.HasIndex("TeacherId");
@@ -425,6 +428,9 @@ namespace MusicSchool.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("EnrollmentId")
+                        .HasColumnType("int");
+
                     b.Property<int>("EventId")
                         .HasColumnType("int");
 
@@ -441,6 +447,8 @@ namespace MusicSchool.Web.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("StudentId");
+
+                    b.HasIndex("EnrollmentId", "StudentId");
 
                     b.HasIndex("EventId", "StudentId")
                         .IsUnique()
@@ -845,9 +853,18 @@ namespace MusicSchool.Web.Data.Migrations
                     b.HasOne("MusicSchool.Web.Models.Student", "Student")
                         .WithMany("Participations")
                         .HasForeignKey("StudentId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_EventParticipants_Students");
+
+                    b.HasOne("MusicSchool.Web.Models.Enrollment", "Enrollment")
+                        .WithMany("Participations")
+                        .HasForeignKey("EnrollmentId", "StudentId")
+                        .HasPrincipalKey("Id", "StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_EventParticipants_Enrollments");
+
+                    b.Navigation("Enrollment");
 
                     b.Navigation("Event");
 
@@ -880,7 +897,7 @@ namespace MusicSchool.Web.Data.Migrations
                     b.HasOne("MusicSchool.Web.Models.Enrollment", "Enrollment")
                         .WithMany("Payments")
                         .HasForeignKey("EnrollmentId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_Payments_Enrollments");
 
@@ -927,6 +944,8 @@ namespace MusicSchool.Web.Data.Migrations
             modelBuilder.Entity("MusicSchool.Web.Models.Enrollment", b =>
                 {
                     b.Navigation("Lessons");
+
+                    b.Navigation("Participations");
 
                     b.Navigation("Payments");
                 });

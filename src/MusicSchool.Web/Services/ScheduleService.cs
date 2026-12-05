@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using MusicSchool.Web.Data;
 using MusicSchool.Web.Models;
@@ -14,9 +15,46 @@ namespace MusicSchool.Web.Services;
 /// </summary>
 public class ScheduleService(AppDbContext db)
 {
+    /// <summary>Ім'я спільного блокування (sp_getapplock) для всіх операцій, що змінюють розклад.</summary>
+    public const string LockResource = "MusicSchool.Schedule";
+
+    /// <summary>Дані запису, потрібні для перевірок (можуть бути ще не збережені — при редагуванні запису).</summary>
+    private sealed record EnrollmentInfo(int Id, int StudentId, int? TeacherId, string Status, string CourseName, bool RequiresPiano);
+
     /// <summary>Чи перетинаються інтервали [aStart, aStart+aDur) і [bStart, bStart+bDur).</summary>
     public static bool Overlaps(TimeOnly aStart, int aDur, TimeOnly bStart, int bDur) =>
         aStart < bStart.AddMinutes(bDur) && bStart < aStart.AddMinutes(aDur);
+
+    /// <summary>
+    /// Виконує перевірку й збереження розкладу в одній транзакції під ексклюзивним блокуванням застосунку
+    /// (sp_getapplock, власник — транзакція). Два адміністратори не можуть одночасно побачити вільну аудиторію
+    /// й обидва зберегти заняття з перетином: другий чекає, доки перший завершить транзакцію, і тоді вже бачить
+    /// нове заняття. Блокування спільне для форми заняття та зміни запису (викладач/учень/програма).
+    /// Якщо work повертає false (знайдено конфлікти), транзакція відкочується.
+    /// Повертає false, якщо блокування не вдалося отримати за 15 с.
+    /// </summary>
+    public async Task<bool> InScheduleLockAsync(Func<Task<bool>> work)
+    {
+        if (!db.Database.IsRelational())   // EF InMemory у модульних тестах не підтримує транзакцій
+        {
+            await work();
+            return true;
+        }
+        var strategy = db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();   // повторна спроба (після тимчасової помилки) починається з чистого стану
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var result = new SqlParameter("@r", System.Data.SqlDbType.Int) { Direction = System.Data.ParameterDirection.Output };
+            await db.Database.ExecuteSqlRawAsync(
+                "EXEC @r = sp_getapplock @Resource = N'" + LockResource + "', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000",
+                result);
+            if ((int)result.Value < 0) { await tx.RollbackAsync(); return false; }
+            if (await work()) await tx.CommitAsync();
+            else await tx.RollbackAsync();
+            return true;
+        });
+    }
 
     public async Task<List<string>> CheckAsync(Lesson lesson)
     {
@@ -28,28 +66,58 @@ public class ScheduleService(AppDbContext db)
             problems.Add("Заняття має починатися не раніше 08:00 і закінчуватися не пізніше 20:00.");
         if (lesson.Day is < 1 or > 7) problems.Add("Оберіть день тижня.");
 
-        var enrollment = await db.Enrollments.AsNoTracking()
-            .Include(e => e.Course!).ThenInclude(c => c.Instrument)
-            .Include(e => e.Student).Include(e => e.Teacher)
-            .FirstOrDefaultAsync(e => e.Id == lesson.EnrollmentId);
+        var info = await db.Enrollments.AsNoTracking().Where(e => e.Id == lesson.EnrollmentId)
+            .Select(e => new EnrollmentInfo(e.Id, e.StudentId, e.TeacherId, e.Status, e.Course!.Name, e.Course.Instrument!.RequiresPiano))
+            .FirstOrDefaultAsync();
         var room = await db.Classrooms.AsNoTracking().FirstOrDefaultAsync(c => c.Id == lesson.ClassroomId);
-        if (enrollment is null || room is null)
+        if (info is null || room is null)
         {
             problems.Add("Оберіть запис і аудиторію.");
             return problems;
         }
-        if (enrollment.Status != Domain.EnrollmentStatus.Active)
-            problems.Add($"Запис має статус «{enrollment.Status}»: заняття ставлять лише для учнів, які навчаються.");
+        if (info.Status != Domain.EnrollmentStatus.Active)
+            problems.Add($"Запис має статус «{info.Status}»: заняття ставлять лише для учнів, які навчаються.");
+        problems.AddRange(await ConflictsAsync(lesson, info, room, excludeSameEnrollment: false));
+        return problems.Distinct().ToList();
+    }
 
-        if (enrollment.Course!.Instrument!.RequiresPiano && !room.HasPiano)
-            problems.Add($"Для програми «{enrollment.Course.Name}» потрібна аудиторія з фортепіано, а в {room.Number} його немає.");
+    /// <summary>
+    /// Перевірка вже запланованих занять запису після його зміни (новий викладач, учень, програма або
+    /// повернення до статусу «навчається»): чи не з'являються перетини в нового викладача/учня
+    /// і чи підходять аудиторії для нової програми. Запис ще не збережено — беремо значення з форми.
+    /// </summary>
+    public async Task<List<string>> CheckEnrollmentChangeAsync(Enrollment e)
+    {
+        if (e.Id == 0 || e.Status != Domain.EnrollmentStatus.Active) return [];
+        var lessons = await db.Lessons.AsNoTracking().Where(l => l.EnrollmentId == e.Id).OrderBy(l => l.Day).ThenBy(l => l.StartTime).ToListAsync();
+        if (lessons.Count == 0) return [];
+        var course = await db.Courses.AsNoTracking().Where(c => c.Id == e.CourseId)
+            .Select(c => new { c.Name, c.Instrument!.RequiresPiano }).FirstOrDefaultAsync();
+        if (course is null) return [];
+        var info = new EnrollmentInfo(e.Id, e.StudentId, e.TeacherId, e.Status, course.Name, course.RequiresPiano);
+        var problems = new List<string>();
+        foreach (var l in lessons)
+        {
+            var room = await db.Classrooms.AsNoTracking().FirstAsync(c => c.Id == l.ClassroomId);
+            foreach (var p in await ConflictsAsync(l, info, room, excludeSameEnrollment: true))
+                problems.Add($"Заняття {Domain.DayShort[l.Day]} {l.StartTime:HH\\:mm}: {p}");
+        }
+        return problems.Distinct().ToList();
+    }
 
-        // Усі заняття цього дня, що стосуються тієї ж аудиторії, викладача або учня (крім самого заняття)
+    private async Task<List<string>> ConflictsAsync(Lesson lesson, EnrollmentInfo info, Classroom room, bool excludeSameEnrollment)
+    {
+        var problems = new List<string>();
+        if (info.RequiresPiano && !room.HasPiano)
+            problems.Add($"Для програми «{info.CourseName}» потрібна аудиторія з фортепіано, а в {room.Number} його немає.");
+
+        // Усі заняття цього дня, що стосуються тієї ж аудиторії, викладача або учня (крім самого заняття
+        // і, при зміні запису, інших занять цього ж запису — вони переходять разом із ним)
         var sameDay = await db.Lessons.AsNoTracking()
-            .Where(l => l.Day == lesson.Day && l.Id != lesson.Id &&
+            .Where(l => l.Day == lesson.Day && l.Id != lesson.Id && (!excludeSameEnrollment || l.EnrollmentId != info.Id) &&
                         (l.ClassroomId == lesson.ClassroomId ||
-                         (enrollment.TeacherId != null && l.Enrollment!.TeacherId == enrollment.TeacherId) ||
-                         l.Enrollment!.StudentId == enrollment.StudentId))
+                         (info.TeacherId != null && l.Enrollment!.TeacherId == info.TeacherId) ||
+                         l.Enrollment!.StudentId == info.StudentId))
             .Select(l => new
             {
                 l.ClassroomId, Room = l.Classroom!.Number, l.StartTime, l.DurationMin,
@@ -63,12 +131,12 @@ public class ScheduleService(AppDbContext db)
             var span = $"{o.StartTime:HH\\:mm}–{o.StartTime.AddMinutes(o.DurationMin):HH\\:mm}";
             if (o.ClassroomId == lesson.ClassroomId)
                 problems.Add($"Аудиторія {o.Room} зайнята {span} ({o.Student}, викл. {ShortName(o.Teacher)}).");
-            else if (enrollment.TeacherId != null && o.TeacherId == enrollment.TeacherId)
+            else if (info.TeacherId != null && o.TeacherId == info.TeacherId)
                 problems.Add($"Викладач {ShortName(o.Teacher)} у цей час веде заняття {span} в ауд. {o.Room}.");
-            else if (o.StudentId == enrollment.StudentId)
+            else if (o.StudentId == info.StudentId)
                 problems.Add($"Учень {o.Student} у цей час уже має заняття {span} в ауд. {o.Room}.");
         }
-        return problems.Distinct().ToList();
+        return problems;
     }
 
     /// <summary>«Коваленко Ірина Петрівна» → «Коваленко І. П.»</summary>

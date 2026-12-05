@@ -7,4 +7,11 @@
     <div class="col-6 col-md-3"><label class="form-label" for="f-t">до</label><input id="f-t" class="form-control" type="date" name="to" value="@Model.DateTo.ToString("yyyy-MM-dd")" /></div>
     <div class="col-12 col-md-3"><label class="form-label" for="f-n">Мінімум оцінок</label><input id="f-n" class="form-control" type="number" name="minCount" min="1" max="50" value="@Model.MinCount" /></div>
 </form>
-<div id="list"><partial name="_ReportTable" model="Model.Rows" /></div>
+<div id="list">
+    @if (Model.Unlinked > 0)
+    {
+        <div class="alert alert-warning d-flex gap-2 align-items-start" role="status"><i class="bi bi-exclamation-triangle"></i>
+            <div>@Model.Unlinked оцінок за період не прив'язано до програми, тому вони не враховані у звіті. Вкажіть програму на сторінці події (позначка «потрібна звірка»).</div></div>
+    }
+    <partial name="_ReportTable" model="Model.Rows" />
+</div>

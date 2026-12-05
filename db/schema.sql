@@ -1,8 +1,8 @@
 -- =====================================================================
 -- Курсова робота «Інформаційна система музичної школи»
--- Фізичне проектування БД (MS SQL Server). Скрипт згенеровано з міграції
--- EF Core InitialCreate (dotnet ef migrations script) і запускається на
--- чистому сервері: створює БД MusicSchoolIS, усі таблиці, ключі, індекси
+-- Фізичне проектування БД (MS SQL Server). Скрипт згенеровано з моделі
+-- EF Core (dotnet ef dbcontext script) і запускається на чистому
+-- сервері: створює БД MusicSchoolIS, усі таблиці, ключі, індекси
 -- та обмеження цілісності (PK, FK, UNIQUE, CHECK, DEFAULT).
 -- Тестові дані: db/seed.sql. Запити: db/queries.sql.
 -- =====================================================================
@@ -10,19 +10,6 @@ IF DB_ID(N'MusicSchoolIS') IS NULL
     CREATE DATABASE MusicSchoolIS;
 GO
 USE MusicSchoolIS;
-GO
-
-IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
-BEGIN
-    CREATE TABLE [__EFMigrationsHistory] (
-        [MigrationId] nvarchar(150) NOT NULL,
-        [ProductVersion] nvarchar(32) NOT NULL,
-        CONSTRAINT [PK___EFMigrationsHistory] PRIMARY KEY ([MigrationId])
-    );
-END;
-GO
-
-BEGIN TRANSACTION;
 GO
 
 CREATE TABLE [AspNetRoles] (
@@ -33,6 +20,7 @@ CREATE TABLE [AspNetRoles] (
     CONSTRAINT [PK_AspNetRoles] PRIMARY KEY ([Id])
 );
 GO
+
 
 CREATE TABLE [AuditLog] (
     [Id] bigint NOT NULL IDENTITY,
@@ -47,6 +35,7 @@ CREATE TABLE [AuditLog] (
 );
 GO
 
+
 CREATE TABLE [Classrooms] (
     [Id] int NOT NULL IDENTITY,
     [Number] nvarchar(10) NOT NULL,
@@ -57,12 +46,14 @@ CREATE TABLE [Classrooms] (
 );
 GO
 
+
 CREATE TABLE [Departments] (
     [Id] int NOT NULL IDENTITY,
     [Name] nvarchar(50) NOT NULL,
     CONSTRAINT [PK_Departments] PRIMARY KEY ([Id])
 );
 GO
+
 
 CREATE TABLE [Instruments] (
     [Id] int NOT NULL IDENTITY,
@@ -73,6 +64,7 @@ CREATE TABLE [Instruments] (
     CONSTRAINT [CK_Instruments_Category] CHECK ([Category] IN (N'клавішні', N'струнні', N'духові', N'ударні', N'вокал'))
 );
 GO
+
 
 CREATE TABLE [Students] (
     [Id] int NOT NULL IDENTITY,
@@ -87,6 +79,7 @@ CREATE TABLE [Students] (
 );
 GO
 
+
 CREATE TABLE [AspNetRoleClaims] (
     [Id] int NOT NULL IDENTITY,
     [RoleId] nvarchar(450) NOT NULL,
@@ -96,6 +89,7 @@ CREATE TABLE [AspNetRoleClaims] (
     CONSTRAINT [FK_AspNetRoleClaims_AspNetRoles_RoleId] FOREIGN KEY ([RoleId]) REFERENCES [AspNetRoles] ([Id]) ON DELETE CASCADE
 );
 GO
+
 
 CREATE TABLE [Events] (
     [Id] int NOT NULL IDENTITY,
@@ -108,6 +102,7 @@ CREATE TABLE [Events] (
     CONSTRAINT [FK_Events_Classrooms] FOREIGN KEY ([ClassroomId]) REFERENCES [Classrooms] ([Id]) ON DELETE SET NULL
 );
 GO
+
 
 CREATE TABLE [Teachers] (
     [Id] int NOT NULL IDENTITY,
@@ -126,6 +121,7 @@ CREATE TABLE [Teachers] (
 );
 GO
 
+
 CREATE TABLE [Courses] (
     [Id] int NOT NULL IDENTITY,
     [Name] nvarchar(100) NOT NULL,
@@ -139,18 +135,6 @@ CREATE TABLE [Courses] (
 );
 GO
 
-CREATE TABLE [EventParticipants] (
-    [Id] int NOT NULL IDENTITY,
-    [EventId] int NOT NULL,
-    [StudentId] int NOT NULL,
-    [Piece] nvarchar(150) NULL,
-    [Grade] tinyint NULL,
-    CONSTRAINT [PK_EventParticipants] PRIMARY KEY ([Id]),
-    CONSTRAINT [CK_EventParticipants_Grade] CHECK ([Grade] IS NULL OR [Grade] BETWEEN 1 AND 12),
-    CONSTRAINT [FK_EventParticipants_Events] FOREIGN KEY ([EventId]) REFERENCES [Events] ([Id]) ON DELETE CASCADE,
-    CONSTRAINT [FK_EventParticipants_Students] FOREIGN KEY ([StudentId]) REFERENCES [Students] ([Id]) ON DELETE CASCADE
-);
-GO
 
 CREATE TABLE [AspNetUsers] (
     [Id] nvarchar(450) NOT NULL,
@@ -175,6 +159,7 @@ CREATE TABLE [AspNetUsers] (
 );
 GO
 
+
 CREATE TABLE [Enrollments] (
     [Id] int NOT NULL IDENTITY,
     [StudentId] int NOT NULL,
@@ -183,12 +168,14 @@ CREATE TABLE [Enrollments] (
     [StartDate] date NOT NULL,
     [Status] nvarchar(15) NOT NULL DEFAULT N'навчається',
     CONSTRAINT [PK_Enrollments] PRIMARY KEY ([Id]),
+    CONSTRAINT [UQ_Enrollments_Id_Student] UNIQUE ([Id], [StudentId]),
     CONSTRAINT [CK_Enrollments_Status] CHECK ([Status] IN (N'навчається', N'завершив', N'призупинено')),
     CONSTRAINT [FK_Enrollments_Courses] FOREIGN KEY ([CourseId]) REFERENCES [Courses] ([Id]) ON DELETE NO ACTION,
     CONSTRAINT [FK_Enrollments_Students] FOREIGN KEY ([StudentId]) REFERENCES [Students] ([Id]) ON DELETE CASCADE,
     CONSTRAINT [FK_Enrollments_Teachers] FOREIGN KEY ([TeacherId]) REFERENCES [Teachers] ([Id]) ON DELETE SET NULL
 );
 GO
+
 
 CREATE TABLE [AspNetUserClaims] (
     [Id] int NOT NULL IDENTITY,
@@ -200,6 +187,7 @@ CREATE TABLE [AspNetUserClaims] (
 );
 GO
 
+
 CREATE TABLE [AspNetUserLogins] (
     [LoginProvider] nvarchar(450) NOT NULL,
     [ProviderKey] nvarchar(450) NOT NULL,
@@ -210,6 +198,7 @@ CREATE TABLE [AspNetUserLogins] (
 );
 GO
 
+
 CREATE TABLE [AspNetUserRoles] (
     [UserId] nvarchar(450) NOT NULL,
     [RoleId] nvarchar(450) NOT NULL,
@@ -218,6 +207,7 @@ CREATE TABLE [AspNetUserRoles] (
     CONSTRAINT [FK_AspNetUserRoles_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
 );
 GO
+
 
 CREATE TABLE [AspNetUserTokens] (
     [UserId] nvarchar(450) NOT NULL,
@@ -228,6 +218,23 @@ CREATE TABLE [AspNetUserTokens] (
     CONSTRAINT [FK_AspNetUserTokens_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
 );
 GO
+
+
+CREATE TABLE [EventParticipants] (
+    [Id] int NOT NULL IDENTITY,
+    [EventId] int NOT NULL,
+    [StudentId] int NOT NULL,
+    [EnrollmentId] int NULL,
+    [Piece] nvarchar(150) NULL,
+    [Grade] tinyint NULL,
+    CONSTRAINT [PK_EventParticipants] PRIMARY KEY ([Id]),
+    CONSTRAINT [CK_EventParticipants_Grade] CHECK ([Grade] IS NULL OR [Grade] BETWEEN 1 AND 12),
+    CONSTRAINT [FK_EventParticipants_Enrollments] FOREIGN KEY ([EnrollmentId], [StudentId]) REFERENCES [Enrollments] ([Id], [StudentId]) ON DELETE NO ACTION,
+    CONSTRAINT [FK_EventParticipants_Events] FOREIGN KEY ([EventId]) REFERENCES [Events] ([Id]) ON DELETE CASCADE,
+    CONSTRAINT [FK_EventParticipants_Students] FOREIGN KEY ([StudentId]) REFERENCES [Students] ([Id]) ON DELETE NO ACTION
+);
+GO
+
 
 CREATE TABLE [Lessons] (
     [Id] int NOT NULL IDENTITY,
@@ -246,6 +253,7 @@ CREATE TABLE [Lessons] (
 );
 GO
 
+
 CREATE TABLE [Payments] (
     [Id] int NOT NULL IDENTITY,
     [EnrollmentId] int NOT NULL,
@@ -257,107 +265,146 @@ CREATE TABLE [Payments] (
     CONSTRAINT [CK_Payments_Amount] CHECK ([Amount] > 0),
     CONSTRAINT [CK_Payments_Method] CHECK ([Method] IN (N'готівка', N'картка', N'переказ')),
     CONSTRAINT [CK_Payments_PeriodMonth] CHECK (DAY([PeriodMonth]) = 1),
-    CONSTRAINT [FK_Payments_Enrollments] FOREIGN KEY ([EnrollmentId]) REFERENCES [Enrollments] ([Id]) ON DELETE CASCADE
+    CONSTRAINT [FK_Payments_Enrollments] FOREIGN KEY ([EnrollmentId]) REFERENCES [Enrollments] ([Id]) ON DELETE NO ACTION
 );
 GO
+
 
 CREATE INDEX [IX_AspNetRoleClaims_RoleId] ON [AspNetRoleClaims] ([RoleId]);
 GO
 
+
 CREATE UNIQUE INDEX [RoleNameIndex] ON [AspNetRoles] ([NormalizedName]) WHERE [NormalizedName] IS NOT NULL;
 GO
+
 
 CREATE INDEX [IX_AspNetUserClaims_UserId] ON [AspNetUserClaims] ([UserId]);
 GO
 
+
 CREATE INDEX [IX_AspNetUserLogins_UserId] ON [AspNetUserLogins] ([UserId]);
 GO
+
 
 CREATE INDEX [IX_AspNetUserRoles_RoleId] ON [AspNetUserRoles] ([RoleId]);
 GO
 
+
 CREATE INDEX [EmailIndex] ON [AspNetUsers] ([NormalizedEmail]);
 GO
+
 
 CREATE UNIQUE INDEX [UQ_AspNetUsers_TeacherId] ON [AspNetUsers] ([TeacherId]) WHERE [TeacherId] IS NOT NULL;
 GO
 
+
 CREATE UNIQUE INDEX [UserNameIndex] ON [AspNetUsers] ([NormalizedUserName]) WHERE [NormalizedUserName] IS NOT NULL;
 GO
+
 
 CREATE INDEX [IX_AuditLog_CreatedAt] ON [AuditLog] ([CreatedAt]);
 GO
 
+
 CREATE UNIQUE INDEX [UQ_Classrooms_Number] ON [Classrooms] ([Number]);
 GO
+
 
 CREATE INDEX [IX_Courses_InstrumentId] ON [Courses] ([InstrumentId]);
 GO
 
+
 CREATE UNIQUE INDEX [UQ_Courses_Name_Instrument] ON [Courses] ([Name], [InstrumentId]);
 GO
+
 
 CREATE UNIQUE INDEX [UQ_Departments_Name] ON [Departments] ([Name]);
 GO
 
+
 CREATE INDEX [IX_Enrollments_CourseId] ON [Enrollments] ([CourseId]);
 GO
+
 
 CREATE INDEX [IX_Enrollments_TeacherId] ON [Enrollments] ([TeacherId]);
 GO
 
+
 CREATE UNIQUE INDEX [UQ_Enrollments_Student_Course] ON [Enrollments] ([StudentId], [CourseId]);
 GO
+
+
+CREATE INDEX [IX_EventParticipants_EnrollmentId_StudentId] ON [EventParticipants] ([EnrollmentId], [StudentId]);
+GO
+
 
 CREATE INDEX [IX_EventParticipants_StudentId] ON [EventParticipants] ([StudentId]);
 GO
 
+
 CREATE UNIQUE INDEX [UQ_EventParticipants_Event_Student] ON [EventParticipants] ([EventId], [StudentId]);
 GO
+
 
 CREATE INDEX [IX_Events_ClassroomId] ON [Events] ([ClassroomId]);
 GO
 
+
 CREATE INDEX [IX_Events_EventDate] ON [Events] ([EventDate]);
 GO
+
 
 CREATE UNIQUE INDEX [UQ_Instruments_Name] ON [Instruments] ([Name]);
 GO
 
+
 CREATE INDEX [IX_Lessons_Day_Time] ON [Lessons] ([DayOfWeek], [StartTime]);
 GO
+
 
 CREATE INDEX [IX_Lessons_EnrollmentId] ON [Lessons] ([EnrollmentId]);
 GO
 
+
 CREATE UNIQUE INDEX [UQ_Lessons_Room_Day_Time] ON [Lessons] ([ClassroomId], [DayOfWeek], [StartTime]);
 GO
+
 
 CREATE INDEX [IX_Payments_PeriodMonth] ON [Payments] ([PeriodMonth]);
 GO
 
+
 CREATE UNIQUE INDEX [UQ_Payments_Enrollment_Month] ON [Payments] ([EnrollmentId], [PeriodMonth]);
 GO
+
 
 CREATE INDEX [IX_Students_FullName] ON [Students] ([FullName]);
 GO
 
+
 CREATE INDEX [IX_Teachers_DepartmentId] ON [Teachers] ([DepartmentId]);
 GO
+
 
 CREATE INDEX [IX_Teachers_FullName] ON [Teachers] ([FullName]);
 GO
 
+
 CREATE UNIQUE INDEX [UQ_Teachers_Email] ON [Teachers] ([Email]) WHERE [Email] IS NOT NULL;
 GO
+
 
 CREATE UNIQUE INDEX [UQ_Teachers_Phone] ON [Teachers] ([Phone]);
 GO
 
-INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-VALUES (N'20261204225733_InitialCreate', N'8.0.11');
+-- Історія міграцій: застосунок бачить, що схема актуальна, і не намагається створити її повторно
+CREATE TABLE [__EFMigrationsHistory] (
+    [MigrationId] nvarchar(150) NOT NULL,
+    [ProductVersion] nvarchar(32) NOT NULL,
+    CONSTRAINT [PK___EFMigrationsHistory] PRIMARY KEY ([MigrationId])
+);
 GO
-
-COMMIT;
+INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion]) VALUES
+    (N'20261204225733_InitialCreate', N'8.0.11'),
+    (N'20261205000730_ParticipantEnrollmentAndHistoryProtection', N'8.0.11');
 GO
-

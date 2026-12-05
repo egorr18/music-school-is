@@ -10,7 +10,8 @@ namespace MusicSchool.Web.Pages.Students;
 
 /// <summary>
 /// Список учнів з пошуком за кількома критеріями одночасно (запит 7): ПІБ/телефон, вік від–до,
-/// інструмент, викладач, статус навчання, наявність боргу. Викладач бачить лише своїх учнів.
+/// інструмент, викладач, статус навчання, наявність боргу. Викладач бачить лише учнів зі своїми чинними
+/// записами, без телефону батьків і фінансів — і в таблиці, і в CSV.
 /// </summary>
 public class IndexModel(AppDbContext db, ReportService reports, DeleteImpactService impacts) : AppPageModel
 {
@@ -21,15 +22,16 @@ public class IndexModel(AppDbContext db, ReportService reports, DeleteImpactServ
 
     public async Task OnGetAsync()
     {
-        var q = reports.SearchStudents(F, TeacherScope);
+        var scope = TeacherScope;
+        var q = reports.SearchStudents(F, scope);
         // Сортування виконується в БД до проєкції, потім Skip/Take — у пам'ять потрапляє одна сторінка
         q = Sort switch
         {
             "age" => q.SortBy(s => s.BirthDate, !Desc),
-            "phone" => q.SortBy(s => s.ParentPhone, Desc),
+            "phone" when scope is null => q.SortBy(s => s.ParentPhone, Desc),
             _ => q.SortBy(s => s.FullName, Desc)
         };
-        List = await reports.ProjectStudents(q).ToPagedAsync(PageNo);
+        List = await reports.ProjectStudents(q, scope).ToPagedAsync(PageNo);
         Instruments = Options(await db.Instruments.AsNoTracking().OrderBy(i => i.Name).ToListAsync(), i => i.Id, i => i.Name);
         Teachers = Options(await db.Teachers.AsNoTracking().OrderBy(t => t.FullName).ToListAsync(), t => t.Id, t => t.FullName);
     }
@@ -37,8 +39,13 @@ public class IndexModel(AppDbContext db, ReportService reports, DeleteImpactServ
     /// <summary>Експорт результатів пошуку (запит 7) у CSV з тими самими фільтрами.</summary>
     public async Task<IActionResult> OnGetCsvAsync()
     {
-        var rows = await reports.ProjectStudents(reports.SearchStudents(F, TeacherScope).OrderBy(s => s.FullName)).ToListAsync();
-        return File(Csv.Build(rows), "text/csv; charset=utf-8", $"uchni-{DateTime.Today:yyyy-MM-dd}.csv");
+        var scope = TeacherScope;
+        var rows = await reports.ProjectStudents(reports.SearchStudents(F, scope).OrderBy(s => s.FullName), scope).ToListAsync();
+        var file = $"uchni-{DateTime.Today:yyyy-MM-dd}.csv";
+        // Для викладача — окремий набір колонок: без телефону батьків і боргу
+        return scope is null
+            ? File(Csv.Build(rows), "text/csv; charset=utf-8", file)
+            : File(Csv.Build(rows.Select(r => new TeacherStudentRow(r.Id, r.FullName, r.Age, r.Programs)).ToList()), "text/csv; charset=utf-8", file);
     }
 
     public async Task<IActionResult> OnGetDeleteInfoAsync(int id) =>

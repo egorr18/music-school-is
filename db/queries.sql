@@ -89,7 +89,9 @@ GROUP BY co.Name, p.Method
 ORDER BY Total DESC;
 GO
 
--- 6. Успішність: середній бал на іспитах і конкурсах за викладачами й програмами (GROUP BY + HAVING)
+-- 6. Успішність: середній бал на іспитах і конкурсах за викладачами й програмами (GROUP BY + HAVING).
+-- Оцінка приєднується лише до того запису, за яким учень виступав (ep.EnrollmentId), тому вона
+-- рахується рівно один раз, а не для кожної програми учня. Оцінки без запису виводить запит 6а.
 DECLARE @MinCount INT = 2;
 SELECT  t.FullName                         AS Teacher,
         co.Name                            AS Course,
@@ -99,14 +101,25 @@ SELECT  t.FullName                         AS Teacher,
         MAX(ep.Grade)                      AS MaxGrade
 FROM EventParticipants ep
 JOIN Events      ev ON ev.Id = ep.EventId
-JOIN Enrollments e  ON e.StudentId = ep.StudentId
+JOIN Enrollments e  ON e.Id = ep.EnrollmentId AND e.StudentId = ep.StudentId
 JOIN Teachers    t  ON t.Id = e.TeacherId
 JOIN Courses     co ON co.Id = e.CourseId
 WHERE ep.Grade IS NOT NULL
   AND ev.Type IN (N'іспит', N'конкурс')
-GROUP BY t.FullName, co.Name
+GROUP BY t.Id, t.FullName, co.Id, co.Name
 HAVING COUNT(*) >= @MinCount
 ORDER BY AvgGrade DESC;
+GO
+
+-- 6а. Контроль: кожна виставлена оцінка має рівно одну програму або позначку «потребує звірки»
+SELECT  COUNT(*)                                                            AS GradesTotal,
+        SUM(CASE WHEN ep.EnrollmentId IS NOT NULL AND e.TeacherId IS NOT NULL THEN 1 ELSE 0 END) AS LinkedToProgram,
+        SUM(CASE WHEN ep.EnrollmentId IS NULL OR e.TeacherId IS NULL THEN 1 ELSE 0 END)         AS NeedsReconcile
+FROM EventParticipants ep
+JOIN Events ev ON ev.Id = ep.EventId
+LEFT JOIN Enrollments e ON e.Id = ep.EnrollmentId
+WHERE ep.Grade IS NOT NULL
+  AND ev.Type IN (N'іспит', N'конкурс');
 GO
 
 -- 7. Розширений пошук учнів за кількома критеріями одночасно (EXISTS, STRING_AGG)

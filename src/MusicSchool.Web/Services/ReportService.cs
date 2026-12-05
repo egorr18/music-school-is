@@ -52,13 +52,21 @@ public record PerformanceRow(
     [property: Display(Name = "Мін.")] int Min,
     [property: Display(Name = "Макс.")] int Max);
 
+/// <summary>Рядок пошуку учнів. Для викладача телефон батьків і борг не заповнюються (null).</summary>
 public record StudentSearchRow(
     [property: Display(Name = "Id")] int Id,
     [property: Display(Name = "Учень")] string FullName,
     [property: Display(Name = "Вік")] int Age,
-    [property: Display(Name = "Телефон батьків")] string Phone,
+    [property: Display(Name = "Телефон батьків")] string? Phone,
     [property: Display(Name = "Програми")] string Programs,
-    [property: Display(Name = "Борг")] bool HasDebt);
+    [property: Display(Name = "Борг")] bool? HasDebt);
+
+/// <summary>CSV для викладача: без фінансів і телефону батьків.</summary>
+public record TeacherStudentRow(
+    [property: Display(Name = "Id")] int Id,
+    [property: Display(Name = "Учень")] string FullName,
+    [property: Display(Name = "Вік")] int Age,
+    [property: Display(Name = "Програми")] string Programs);
 
 public record RoomLoadRow(
     [property: Display(Name = "Аудиторія")] string Room,
@@ -76,7 +84,9 @@ public record RoomLoadRow(
 /// Інформаційно-пошукові запити. Усі написані через LINQ: EF Core перетворює їх на SQL
 /// з JOIN, WHERE, GROUP BY та агрегатними функціями. Параметри фільтрів потрапляють у SQL
 /// як параметри (@p0…), тож SQL-ін'єкція неможлива. AsNoTracking: дані лише читаються.
-/// Параметр teacherScope обмежує дані викладача лише його учнями (для ролі «Викладач»).
+/// Параметр teacherScope (для ролі «Викладач») обмежує дані ЧИННИМИ призначеннями викладача:
+/// записами зі статусом «навчається» або «призупинено», де він вказаний викладачем.
+/// Завершений запис доступу не дає. Фінансові дані й телефон батьків викладач не отримує.
 /// </summary>
 public class ReportService(AppDbContext db, PaymentService payments)
 {
@@ -161,52 +171,94 @@ public class ReportService(AppDbContext db, PaymentService payments)
             .Select(r => new FinanceRow(r.Course, r.Method, r.N, r.Total, r.Avg))
             ;
 
-    // 6. Успішність: середня оцінка за викладачами й програмами (HAVING COUNT >= minCount)
+    // 6. Успішність: середня оцінка за викладачами й програмами (HAVING COUNT >= minCount).
+    // Кожна оцінка належить рівно одному запису — тому, за яким учень виступав (EventParticipants.EnrollmentId).
+    // Тому JOIN не множить оцінку на всі програми учня. Оцінки без запису до звіту не потрапляють:
+    // їх показує UnlinkedGradesAsync як «потребують звірки».
     public Task<List<PerformanceRow>> PerformanceAsync(DateTime dateFrom, DateTime dateTo, int minCount, int? teacherScope) =>
-        (from p in db.EventParticipants.AsNoTracking()
-         where p.Grade != null && p.Event!.EventDate >= dateFrom && p.Event.EventDate <= dateTo
-               && Domain.EventType.Graded.Contains(p.Event.Type)
-         from e in p.Student!.Enrollments
-         where e.TeacherId != null && (teacherScope == null || e.TeacherId == teacherScope)
-         group p.Grade by new { Teacher = e.Teacher!.FullName, Course = e.Course!.Name } into g
-         where g.Count() >= minCount
-         orderby g.Average(x => (double)x!.Value) descending
-         select new PerformanceRow(g.Key.Teacher, g.Key.Course, g.Count(),
-             Math.Round(g.Average(x => (double)x!.Value), 2), g.Min(x => (int)x!.Value), g.Max(x => (int)x!.Value)))
-        .ToListAsync();
+        GradedInPeriod(dateFrom, dateTo)
+            .Where(p => p.EnrollmentId != null && p.Enrollment!.TeacherId != null)
+            .Where(p => teacherScope == null || p.Enrollment!.TeacherId == teacherScope)
+            .GroupBy(p => new { p.Enrollment!.TeacherId, Teacher = p.Enrollment.Teacher!.FullName, p.Enrollment.CourseId, Course = p.Enrollment.Course!.Name })
+            .Where(g => g.Count() >= minCount)
+            .Select(g => new
+            {
+                g.Key.Teacher, g.Key.Course, N = g.Count(),
+                Avg = g.Average(p => (double)p.Grade!.Value), Min = g.Min(p => (int)p.Grade!.Value), Max = g.Max(p => (int)p.Grade!.Value)
+            })
+            .OrderByDescending(r => r.Avg).ThenBy(r => r.Teacher)
+            .Select(r => new PerformanceRow(r.Teacher, r.Course, r.N, Math.Round(r.Avg, 2), r.Min, r.Max))
+            .ToListAsync();
 
-    // 7. Розширений пошук учнів за кількома критеріями одночасно
+    /// <summary>Оцінки за період без прив'язки до програми (або без викладача в записі): потребують ручної звірки.</summary>
+    public Task<int> UnlinkedGradesAsync(DateTime dateFrom, DateTime dateTo) =>
+        GradedInPeriod(dateFrom, dateTo).CountAsync(p => p.EnrollmentId == null || p.Enrollment!.TeacherId == null);
+
+    private IQueryable<EventParticipant> GradedInPeriod(DateTime dateFrom, DateTime dateTo) =>
+        db.EventParticipants.AsNoTracking()
+            .Where(p => p.Grade != null && p.Event!.EventDate >= dateFrom && p.Event.EventDate <= dateTo
+                        && Domain.EventType.Graded.Contains(p.Event.Type));
+
+    // 7. Розширений пошук учнів за кількома критеріями одночасно.
+    // Для викладача: лише учні з його чинними записами; критерії «інструмент» і «статус» перевіряються
+    // тільки за його записами; пошук за телефоном батьків і фільтр боргу не застосовуються.
     public IQueryable<Student> SearchStudents(StudentFilter f, int? teacherScope)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var month = PaymentService.CurrentMonth;
+        const string active = Domain.EnrollmentStatus.Active, paused = Domain.EnrollmentStatus.Paused;
         var q = db.Students.AsNoTracking();
-        if (teacherScope is int ts) q = q.Where(s => s.Enrollments.Any(e => e.TeacherId == ts));
-        if (!string.IsNullOrWhiteSpace(f.Q))
+        if (teacherScope is int ts)
         {
-            var term = f.Q.Trim();
-            q = q.Where(s => s.FullName.Contains(term) || s.ParentPhone.Contains(term));
+            q = q.Where(s => s.Enrollments.Any(e => e.TeacherId == ts && (e.Status == active || e.Status == paused)));
+            if (!string.IsNullOrWhiteSpace(f.Q))
+            {
+                var term = f.Q.Trim();
+                q = q.Where(s => s.FullName.Contains(term));
+            }
+            if (f.InstrumentId is int ti)
+                q = q.Where(s => s.Enrollments.Any(e => e.TeacherId == ts && (e.Status == active || e.Status == paused) && e.Course!.InstrumentId == ti));
+            if (!string.IsNullOrEmpty(f.Status))
+                q = q.Where(s => s.Enrollments.Any(e => e.TeacherId == ts && e.Status == f.Status && (e.Status == active || e.Status == paused)));
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(f.Q))
+            {
+                var term = f.Q.Trim();
+                q = q.Where(s => s.FullName.Contains(term) || s.ParentPhone.Contains(term));
+            }
+            if (f.InstrumentId is int i) q = q.Where(s => s.Enrollments.Any(e => e.Course!.InstrumentId == i));
+            if (f.TeacherId is int t) q = q.Where(s => s.Enrollments.Any(e => e.TeacherId == t));
+            if (!string.IsNullOrEmpty(f.Status)) q = q.Where(s => s.Enrollments.Any(e => e.Status == f.Status));
+            if (f.HasDebt is bool debt)
+                q = q.Where(s => s.Enrollments.Any(e => e.Status == active && !e.Payments.Any(p => p.PeriodMonth == month)) == debt);
         }
         if (f.AgeFrom is int a) q = q.Where(s => s.BirthDate <= today.AddYears(-a));
         if (f.AgeTo is int b) q = q.Where(s => s.BirthDate > today.AddYears(-(b + 1)));
-        if (f.InstrumentId is int i) q = q.Where(s => s.Enrollments.Any(e => e.Course!.InstrumentId == i));
-        if (f.TeacherId is int t) q = q.Where(s => s.Enrollments.Any(e => e.TeacherId == t));
-        if (!string.IsNullOrEmpty(f.Status)) q = q.Where(s => s.Enrollments.Any(e => e.Status == f.Status));
-        if (f.HasDebt is bool debt)
-            q = q.Where(s => s.Enrollments.Any(e => e.Status == Domain.EnrollmentStatus.Active && !e.Payments.Any(p => p.PeriodMonth == month)) == debt);
         return q;
     }
 
-    public IQueryable<StudentSearchRow> ProjectStudents(IQueryable<Student> q)
+    /// <summary>Проєкція результатів пошуку. Викладач бачить лише власні програми учня, без телефону батьків і боргу.</summary>
+    public IQueryable<StudentSearchRow> ProjectStudents(IQueryable<Student> q, int? teacherScope)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var month = PaymentService.CurrentMonth;
+        const string active = Domain.EnrollmentStatus.Active, paused = Domain.EnrollmentStatus.Paused;
+        if (teacherScope is int ts)
+            return q.Select(s => new StudentSearchRow(
+                s.Id, s.FullName,
+                today.Year - s.BirthDate.Year - (s.BirthDate > today.AddYears(-(today.Year - s.BirthDate.Year)) ? 1 : 0),
+                null,
+                string.Join(", ", s.Enrollments.Where(e => e.TeacherId == ts && (e.Status == active || e.Status == paused))
+                    .OrderBy(e => e.Course!.Name).Select(e => e.Course!.Name)),
+                null));
         return q.Select(s => new StudentSearchRow(
             s.Id, s.FullName,
             today.Year - s.BirthDate.Year - (s.BirthDate > today.AddYears(-(today.Year - s.BirthDate.Year)) ? 1 : 0),
             s.ParentPhone,
             string.Join(", ", s.Enrollments.OrderBy(e => e.Course!.Name).Select(e => e.Course!.Name)),
-            s.Enrollments.Any(e => e.Status == Domain.EnrollmentStatus.Active && !e.Payments.Any(p => p.PeriodMonth == month))));
+            s.Enrollments.Any(e => e.Status == active && !e.Payments.Any(p => p.PeriodMonth == month))));
     }
 
     // 8. Завантаженість аудиторій за днями тижня (робочий день 08:00–20:00 = 720 хв)
@@ -232,22 +284,29 @@ public class ReportService(AppDbContext db, PaymentService payments)
     public async Task<DashboardData> DashboardAsync(int? teacherScope)
     {
         var month = PaymentService.CurrentMonth;
+        const string activeS = Domain.EnrollmentStatus.Active, pausedS = Domain.EnrollmentStatus.Paused;
         var students = teacherScope is int ts0
-            ? await db.Students.CountAsync(s => s.Enrollments.Any(e => e.TeacherId == ts0))
+            ? await db.Students.CountAsync(s => s.Enrollments.Any(e => e.TeacherId == ts0 && (e.Status == activeS || e.Status == pausedS)))
             : await db.Students.CountAsync();
-        var active = await db.Students.CountAsync(s => s.Enrollments.Any(e => e.Status == Domain.EnrollmentStatus.Active
+        var active = await db.Students.CountAsync(s => s.Enrollments.Any(e => e.Status == activeS
                                                                               && (teacherScope == null || e.TeacherId == teacherScope)));
         var teachers = await db.Teachers.CountAsync();
-        var paymentsQ = db.Payments.Where(p => teacherScope == null || p.Enrollment!.TeacherId == teacherScope);
-        var incThis = await paymentsQ.Where(p => p.PeriodMonth == month).SumAsync(p => (decimal?)p.Amount) ?? 0;
-        var incLast = await paymentsQ.Where(p => p.PeriodMonth == month.AddMonths(-1)).SumAsync(p => (decimal?)p.Amount) ?? 0;
-        var debtors = await DebtorsAsync(month, null, null, teacherScope);
 
-        var from = month.AddMonths(-5);
-        var byMonth = await paymentsQ.Where(p => p.PeriodMonth >= from)
-            .GroupBy(p => p.PeriodMonth).Select(g => new { g.Key, Sum = g.Sum(p => p.Amount) }).ToListAsync();
-        var income = Enumerable.Range(0, 6).Select(i => from.AddMonths(i))
-            .Select(m => (m.ToString("MMM yy"), byMonth.FirstOrDefault(x => x.Key == m)?.Sum ?? 0)).ToList();
+        // Фінансові показники (надходження, боржники) — лише для адміністратора
+        decimal incThis = 0, incLast = 0;
+        List<DebtorRow> debtors = [];
+        var income = new List<(string Month, decimal Sum)>();
+        if (teacherScope is null)
+        {
+            incThis = await db.Payments.Where(p => p.PeriodMonth == month).SumAsync(p => (decimal?)p.Amount) ?? 0;
+            incLast = await db.Payments.Where(p => p.PeriodMonth == month.AddMonths(-1)).SumAsync(p => (decimal?)p.Amount) ?? 0;
+            debtors = await DebtorsAsync(month, null, null, null);
+            var from = month.AddMonths(-5);
+            var byMonth = await db.Payments.Where(p => p.PeriodMonth >= from)
+                .GroupBy(p => p.PeriodMonth).Select(g => new { g.Key, Sum = g.Sum(p => p.Amount) }).ToListAsync();
+            income = Enumerable.Range(0, 6).Select(i => from.AddMonths(i))
+                .Select(m => (m.ToString("MMM yy"), byMonth.FirstOrDefault(x => x.Key == m)?.Sum ?? 0)).ToList();
+        }
 
         var byCat = (await StudentsByInstrumentAsync(Domain.EnrollmentStatus.Active))
             .GroupBy(r => r.Category).Select(g => (g.Key, g.Sum(r => r.Students))).OrderByDescending(x => x.Item2).ToList();

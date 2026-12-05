@@ -7,7 +7,7 @@ namespace MusicSchool.Web.Services;
 /// <summary>
 /// Бізнес-правила оплат:
 ///  5) оплату приймають лише за записом зі статусом «навчається» або «призупинено»;
-///     сума більша за нуль; не більше однієї оплати за той самий місяць для одного запису;
+///     сума не менша за місячний тариф програми; не більше однієї оплати за той самий місяць для одного запису;
 ///  9) боржник — учень, у якого за місяць немає оплати за активним записом.
 /// </summary>
 public class PaymentService(AppDbContext db)
@@ -23,7 +23,7 @@ public class PaymentService(AppDbContext db)
         if (!Domain.PaymentMethods.Contains(p.Method)) problems.Add("Оберіть спосіб оплати.");
         if (p.PaymentDate > DateOnly.FromDateTime(DateTime.Today)) problems.Add("Дата оплати не може бути в майбутньому.");
 
-        var enrollment = await db.Enrollments.AsNoTracking().FirstOrDefaultAsync(e => e.Id == p.EnrollmentId);
+        var enrollment = await db.Enrollments.AsNoTracking().Include(e => e.Course).FirstOrDefaultAsync(e => e.Id == p.EnrollmentId);
         if (enrollment is null)
         {
             problems.Add("Оберіть запис (учень — програма).");
@@ -31,6 +31,10 @@ public class PaymentService(AppDbContext db)
         }
         if (enrollment.Status == Domain.EnrollmentStatus.Finished)
             problems.Add("Учень завершив навчання за цією програмою: оплата не приймається.");
+        // Школа приймає одну оплату на місяць, тому вона має покривати тариф повністю:
+        // інакше 1 грн за програму за 1 000 грн позначила б місяць оплаченим і прибрала учня з боржників
+        if (enrollment.Course is not null && p.Amount < enrollment.Course.MonthlyFee)
+            problems.Add($"Оплата за місяць має покривати тариф програми: не менше {enrollment.Course.MonthlyFee:N0} грн.");
         if (p.PeriodMonth < MonthStart(enrollment.StartDate))
             problems.Add($"Навчання за цим записом почалося {enrollment.StartDate:dd.MM.yyyy}: оплата за раніший місяць неможлива.");
 

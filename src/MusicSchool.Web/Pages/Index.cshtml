@@ -27,6 +27,8 @@
         <div class="card-x kpi"><span class="kpi-icon tone-indigo"><i class="bi bi-people"></i></span>
             <div><div class="kpi-value">@d.ActiveStudents</div><div class="kpi-label">учнів навчається</div><div class="kpi-delta text-body-secondary">усього в базі @d.Students</div></div></div>
     </div>
+    @if (User.IsAdmin())
+    {
     <div class="col-6 col-xl-3">
         <div class="card-x kpi"><span class="kpi-icon tone-green"><i class="bi bi-cash-stack"></i></span>
             <div><div class="kpi-value">@d.IncomeThisMonth.ToString("N0") ₴</div><div class="kpi-label">оплачено за @DateTime.Today.ToString("MMMM")</div>
@@ -36,6 +38,7 @@
         <a class="card-x kpi text-decoration-none text-reset" asp-page="/Reports/Debtors"><span class="kpi-icon tone-rose"><i class="bi bi-exclamation-diamond"></i></span>
             <div><div class="kpi-value">@d.Debtors</div><div class="kpi-label">боржників цього місяця</div><div class="kpi-delta text-body-secondary">на суму @d.DebtTotal.ToString("N0") ₴</div></div></a>
     </div>
+    }
     <div class="col-6 col-xl-3">
         <div class="card-x kpi"><span class="kpi-icon tone-amber"><i class="bi bi-person-badge"></i></span>
             <div><div class="kpi-value">@d.Teachers</div><div class="kpi-label">викладачів</div><div class="kpi-delta text-body-secondary">@d.TodayLessons.Count занять ще сьогодні</div></div></div>
@@ -43,6 +46,8 @@
 </div>
 
 <div class="row g-3 mb-3">
+    @if (User.IsAdmin())
+    {
     <div class="col-lg-8">
         <div class="card-x h-100">
             <div class="card-x-head"><h2>Надходження за 6 місяців</h2><a asp-page="/Reports/Finance" class="small">Фінансовий звіт →</a></div>
@@ -50,7 +55,8 @@
                 data-labels="@string.Join("|", d.Income.Select(i => i.Month))" data-values="@string.Join("|", d.Income.Select(i => i.Sum.ToString(System.Globalization.CultureInfo.InvariantCulture)))"></canvas></div></div>
         </div>
     </div>
-    <div class="col-lg-4">
+    }
+    <div class="@(User.IsAdmin() ? "col-lg-4" : "col-12")">
         <div class="card-x h-100">
             <div class="card-x-head"><h2>Учні за категоріями</h2></div>
             <div class="card-x-body"><div class="chart-box"><canvas id="categoryChart" aria-label="Діаграма учнів за категоріями інструментів" role="img"

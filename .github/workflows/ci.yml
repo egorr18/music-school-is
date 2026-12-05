@@ -11,6 +11,21 @@ permissions:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    # Справжній SQL Server для інтеграційних тестів (FK, транзакції, sp_getapplock, SQL від EF Core).
+    # Контейнер одноразовий і живе лише під час цього запуску; пароль не є секретом жодної робочої системи.
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Ci-Only-Throwaway-9x"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Ci-Only-Throwaway-9x' -Q 'SELECT 1' || exit 1"
+          --health-interval 10s --health-timeout 5s --health-retries 12
+    env:
+      SQL_SERVER: "Server=localhost,1433;User Id=sa;Password=Ci-Only-Throwaway-9x;TrustServerCertificate=True"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -20,7 +35,14 @@ jobs:
         run: dotnet restore
       - name: Build (попередження = помилки)
         run: dotnet build --no-restore -c Release -warnaserror
-      - name: Test
+      - name: Test (модульні + інтеграційні на SQL Server)
+        env:
+          MUSICSCHOOL_TEST_SQL: ${{ env.SQL_SERVER }}
         run: dotnet test --no-build -c Release --logger "trx;LogFileName=results.trx"
+      - name: SQL-скрипти на чистому сервері (schema → seed → queries)
+        run: |
+          for f in schema seed queries; do
+            dotnet run --no-build -c Release --project src/MusicSchool.Web -- --run-sql db/$f.sql --server "$SQL_SERVER"
+          done
       - name: Docker image builds
         run: docker build -t music-school-is .

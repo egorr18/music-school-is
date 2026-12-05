@@ -218,10 +218,13 @@ public static class DbSeeder
         foreach (var ev in events)
         {
             var graded = Domain.EventType.Graded.Contains(ev.Type) && ev.EventDate < DateTime.Now;
-            foreach (var s in students.OrderBy(_ => rnd.Next()).Take(rnd.Next(8, 14)))
+            // Учасник виступає за конкретним чинним записом (програма + викладач); один учень — одна участь у події
+            foreach (var e in enrollments.Where(e => Domain.EnrollmentStatus.IsCurrent(e.Status)).OrderBy(_ => rnd.Next())
+                         .DistinctBy(e => e.Student).Take(rnd.Next(8, 14)))
                 ev.Participants.Add(new EventParticipant
                 {
-                    Student = s,
+                    Student = e.Student,
+                    Enrollment = e,
                     Piece = pieces[rnd.Next(pieces.Length)],
                     Grade = graded ? (byte)rnd.Next(6, 13) : null
                 });

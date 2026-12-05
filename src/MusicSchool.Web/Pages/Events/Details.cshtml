@@ -4,7 +4,8 @@
     var ev = Model.Event;
     ViewData["Title"] = ev.Title;
     var admin = User.IsAdmin();
-    var canGradeAny = Model.Graded && Model.Participants.Any(p => p.CanGrade);
+    var canGradeAny = Model.Graded && Model.Participants.Count > 0;
+    var reconcile = Model.Participants.Where(p => p.ReconcileOptions is not null).ToList();
 }
 <nav class="mb-2" aria-label="Навігація"><a asp-page="Index" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>До подій</a></nav>
 <div class="page-head">
@@ -22,30 +23,47 @@
     <div class="col-12 col-xl-8">
         <section class="card-x">
             <div class="card-x-head">
-                <h2>Учасники (@Model.Participants.Count)</h2>
+                <h2>@(admin ? $"Учасники ({Model.Participants.Count})" : $"Ваші учні ({Model.Participants.Count} з {Model.TotalParticipants})")</h2>
                 @if (!Model.Graded) { <span class="small text-body-secondary">Концерт не оцінюється</span> }
-                else if (!admin) { <span class="small text-body-secondary">Ви оцінюєте лише своїх учнів</span> }
+                else if (!admin) { <span class="small text-body-secondary">Ви оцінюєте учнів лише за своїми програмами</span> }
             </div>
             @if (Model.Participants.Count == 0)
             {
-                <div class="card-x-body text-body-secondary">Учасників ще немає.</div>
+                <div class="card-x-body text-body-secondary">@(admin ? "Учасників ще немає." : "Ваших учнів серед учасників немає.")</div>
             }
             else
             {
                 <form method="post" asp-page-handler="Grades" asp-route-id="@ev.Id">
                     <table class="table table-x table-cards mb-0">
-                        <thead><tr><th>Учень</th><th>Твір</th><th>Оцінка (1–12)</th>@if (admin) { <th class="actions"><span class="visually-hidden">Дії</span></th> }</tr></thead>
+                        <thead><tr><th>Учень</th><th>Програма</th><th>Твір</th><th>Оцінка (1–12)</th>@if (admin) { <th class="actions"><span class="visually-hidden">Дії</span></th> }</tr></thead>
                         <tbody>
                             @foreach (var p in Model.Participants)
                             {
                                 <tr>
                                     <td class="cell-title" data-label="Учень">
-                                        @if (p.CanGrade || admin) { <a asp-page="/Students/Details" asp-route-id="@p.StudentId" class="link-body-emphasis text-decoration-none">@p.Student</a> }
-                                        else { @p.Student }
+                                        <a asp-page="/Students/Details" asp-route-id="@p.StudentId" class="link-body-emphasis text-decoration-none">@p.Student</a>
+                                    </td>
+                                    <td data-label="Програма">
+                                        @if (p.NeedsReconcile)
+                                        {
+                                            <span class="badge badge-soft badge-debt" title="Стара участь без програми: оцінка не потрапляє у звіт успішності">потрібна звірка</span>
+                                            @if (p.ReconcileOptions is not null)
+                                            {
+                                                <div class="d-flex gap-1 mt-1">
+                                                    <label class="visually-hidden" for="link-sel-@p.Id">Програма для @p.Student</label>
+                                                    <select id="link-sel-@p.Id" class="form-select form-select-sm" name="enrollmentId" form="link-@p.Id" asp-items="p.ReconcileOptions"></select>
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary" form="link-@p.Id" title="Прив'язати"><i class="bi bi-link-45deg"></i><span class="visually-hidden">Прив'язати</span></button>
+                                                </div>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            @p.Course<div class="small text-body-secondary">@ScheduleService.ShortName(p.Teacher)</div>
+                                        }
                                     </td>
                                     <td data-label="Твір">@(p.Piece ?? "—")</td>
                                     <td data-label="Оцінка">
-                                        @if (Model.Graded && p.CanGrade)
+                                        @if (Model.Graded)
                                         {
                                             <label class="visually-hidden" for="g-@p.Id">Оцінка: @p.Student</label>
                                             <input id="g-@p.Id" class="form-control grade-input" type="number" min="1" max="12" step="1" inputmode="numeric" name="Grades[@p.Id]" value="@p.Grade" />
@@ -69,6 +87,10 @@
                         <div class="card-x-foot"><button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Зберегти оцінки</button></div>
                     }
                 </form>
+                @foreach (var p in reconcile)
+                {
+                    <form id="link-@p.Id" method="post" asp-page-handler="Link" asp-route-id="@ev.Id" asp-route-participantId="@p.Id" class="d-none"></form>
+                }
             }
         </section>
     </div>
@@ -79,8 +101,9 @@
             <section class="card-x mb-3">
                 <div class="card-x-head"><h2>Додати учасника</h2></div>
                 <form method="post" asp-page-handler="Add" asp-route-id="@ev.Id" class="card-x-body">
-                    <label class="form-label" for="NewStudentId">Учень</label>
-                    <select class="form-select mb-2" id="NewStudentId" name="NewStudentId" asp-items="Model.Candidates"><option value="0">— оберіть —</option></select>
+                    <label class="form-label" for="NewEnrollmentId">Учень і програма</label>
+                    <select class="form-select mb-2" id="NewEnrollmentId" name="NewEnrollmentId" asp-items="Model.Candidates"><option value="0">— оберіть —</option></select>
+                    <div class="form-text mb-2">Оцінку виставлятиме викладач обраної програми.</div>
                     <label class="form-label" for="NewPiece">Твір (необов'язково)</label>
                     <input class="form-control mb-3" id="NewPiece" name="NewPiece" maxlength="150" placeholder="Напр., Й. С. Бах. Менует соль мажор" />
                     <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-person-plus me-1"></i>Додати</button>

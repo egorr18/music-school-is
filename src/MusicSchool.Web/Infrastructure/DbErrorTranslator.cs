@@ -39,6 +39,15 @@ public static class DbErrorTranslator
         ["FK_Courses_Instruments"] = "Неможливо видалити: за цим інструментом є навчальні програми.",
         ["FK_Enrollments_Courses"] = "Неможливо видалити: на цю програму записані учні.",
         ["FK_Lessons_Classrooms"] = "Неможливо видалити: в аудиторії є заняття за розкладом.",
+        ["FK_Payments_Enrollments"] = "Неможливо видалити: за записом є оплати (фінансова історія зберігається). Змініть статус запису на «завершив».",
+        ["FK_EventParticipants_Students"] = "Неможливо видалити: учень має історію виступів і оцінок. Змініть статус його записів на «завершив».",
+        ["FK_EventParticipants_Enrollments"] = "Операцію відхилено: участь у події можна прив'язати лише до запису цього самого учня.",
+    };
+
+    /// <summary>Ті самі FK, але порушені під час видалення (DELETE): пояснюємо, чому не можна видалити.</summary>
+    private static readonly Dictionary<string, string> DeleteMessages = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["FK_EventParticipants_Enrollments"] = "Неможливо видалити: за записом є участь у подіях з оцінками (навчальна історія зберігається). Змініть статус запису на «завершив».",
     };
 
     public static string Translate(DbUpdateException ex)
@@ -48,6 +57,10 @@ public static class DbErrorTranslator
 
         if (ex.InnerException is SqlException sql)
         {
+            if (sql.Message.Contains("DELETE statement", StringComparison.OrdinalIgnoreCase))
+                foreach (var (key, msg) in DeleteMessages)
+                    if (sql.Message.Contains(key, StringComparison.OrdinalIgnoreCase))
+                        return msg;
             foreach (var (key, msg) in Messages)
                 if (sql.Message.Contains(key, StringComparison.OrdinalIgnoreCase))
                     return msg;

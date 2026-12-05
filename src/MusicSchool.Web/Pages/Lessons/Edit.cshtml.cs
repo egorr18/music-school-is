@@ -11,7 +11,8 @@ namespace MusicSchool.Web.Pages.Lessons;
 /// <summary>
 /// Форма заняття з перевіркою конфліктів «наживо»: після кожної зміни поля htmx викликає OnGetCheck,
 /// а ScheduleService повертає перелік перетинів (аудиторія, викладач, учень, фортепіано).
-/// Ті самі перевірки повторюються під час збереження, тож обійти їх через підроблений запит не вийде.
+/// Ті самі перевірки повторюються під час збереження, тож обійти їх через підроблений запит не вийде,
+/// а блокування розкладу не дає двом користувачам одночасно зберегти заняття з перетином.
 /// </summary>
 public class EditModel(AppDbContext db, ScheduleService schedule) : AppPageModel
 {
@@ -46,8 +47,20 @@ public class EditModel(AppDbContext db, ScheduleService schedule) : AppPageModel
 
     public async Task<IActionResult> OnPostAsync(int? id)
     {
-        var (l, ok) = await SaveFormAsync<Lesson>(db, id, RowVersion, schedule.CheckAsync,
-            x => x.EnrollmentId, x => x.ClassroomId, x => x.Day, x => x.StartTime, x => x.DurationMin);
+        // Перевірка конфліктів і запис — в одній транзакції під спільним блокуванням розкладу (ScheduleService)
+        Lesson? l = null; var ok = false;
+        var locked = await schedule.InScheduleLockAsync(async () =>
+        {
+            (l, ok) = await SaveFormAsync<Lesson>(db, id, RowVersion, schedule.CheckAsync,
+                x => x.EnrollmentId, x => x.ClassroomId, x => x.Day, x => x.StartTime, x => x.DurationMin);
+            return ok;
+        });
+        if (!locked)
+        {
+            ModelState.AddModelError(string.Empty, "Розклад зараз змінює інший користувач. Спробуйте ще раз за кілька секунд.");
+            await LoadAsync();
+            return Page();
+        }
         if (l is null) return NotFound();
         if (!ok) { Input = l; await LoadAsync(); return Page(); }
         Toast($"Заняття збережено: {Domain.DayNames[l.Day]}, {l.StartTime:HH\\:mm}");

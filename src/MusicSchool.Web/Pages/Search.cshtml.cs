@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MusicSchool.Web.Data;
 using MusicSchool.Web.Infrastructure;
+using MusicSchool.Web.Models;
 
 namespace MusicSchool.Web.Pages;
 
@@ -26,12 +27,20 @@ public class SearchModel(AppDbContext db) : AppPageModel
         var term = (Q ?? "").Trim();
         if (term.Length < 2) return [];
         var scope = TeacherScope;
-        var students = await db.Students.AsNoTracking()
-            .Where(s => s.FullName.Contains(term) || s.ParentPhone.Contains(term))
-            .Where(s => scope == null || s.Enrollments.Any(e => e.TeacherId == scope))
-            .OrderBy(s => s.FullName).Take(take)
-            .Select(s => new { s.Id, s.FullName, Courses = string.Join(", ", s.Enrollments.Select(e => e.Course!.Name)) })
-            .ToListAsync();
+        const string active = Domain.EnrollmentStatus.Active, paused = Domain.EnrollmentStatus.Paused;
+        // Викладач шукає лише за ПІБ серед учнів зі своїми чинними записами й бачить тільки свої програми
+        var students = scope is int ts
+            ? await db.Students.AsNoTracking()
+                .Where(s => s.FullName.Contains(term) && s.Enrollments.Any(e => e.TeacherId == ts && (e.Status == active || e.Status == paused)))
+                .OrderBy(s => s.FullName).Take(take)
+                .Select(s => new { s.Id, s.FullName, Courses = string.Join(", ", s.Enrollments
+                    .Where(e => e.TeacherId == ts && (e.Status == active || e.Status == paused)).Select(e => e.Course!.Name)) })
+                .ToListAsync()
+            : await db.Students.AsNoTracking()
+                .Where(s => s.FullName.Contains(term) || s.ParentPhone.Contains(term))
+                .OrderBy(s => s.FullName).Take(take)
+                .Select(s => new { s.Id, s.FullName, Courses = string.Join(", ", s.Enrollments.Select(e => e.Course!.Name)) })
+                .ToListAsync();
         var hits = students.Select(s => new Hit("Учень", s.FullName, s.Courses, $"/Students/Details?id={s.Id}", "bi-person")).ToList();
         if (User.IsAdmin())
         {

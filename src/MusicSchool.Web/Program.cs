@@ -63,8 +63,8 @@ builder.Services.AddRazorPages(o =>
     foreach (var folder in new[] { "/Departments", "/Teachers", "/Instruments", "/Courses", "/Classrooms",
                                    "/Enrollments", "/Payments", "/Audit" })
         o.Conventions.AuthorizeFolder(folder, "AdminOnly");
-    // Викладач лише переглядає учнів, розклад і події; змінювати може адміністратор
-    foreach (var page in new[] { "/Students/Edit", "/Lessons/Edit", "/Events/Edit", "/Reports/Finance", "/Reports/TeacherLoad" })
+    // Викладач лише переглядає своїх учнів, розклад і події; змінювати й бачити фінанси може адміністратор
+    foreach (var page in new[] { "/Students/Edit", "/Lessons/Edit", "/Events/Edit", "/Reports/Finance", "/Reports/TeacherLoad", "/Reports/Debtors" })
         o.Conventions.AuthorizePage(page, "AdminOnly");
     o.Conventions.AllowAnonymousToPage("/Account/Login");
     o.Conventions.AllowAnonymousToPage("/Account/AccessDenied");
